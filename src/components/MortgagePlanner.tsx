@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 import { ArrowLeft, CalendarDays, Home, Pencil, X } from 'lucide-react'
 import { Debt, MortgageDetails, Owner, fmt, fmtBudget, propertySummaries } from '@/lib/models'
 import { dateKey, localDate, mortgageImpact, mortgagePayment, mortgageReviews, mortgageScenario } from '@/lib/mortgage'
+import { mortgageLtv } from '@/lib/mortgageRates'
+import MortgageMarketRates from './MortgageMarketRates'
 import { inputClass, useModal } from './ui'
 
 type BudgetHook = ReturnType<typeof import('@/hooks/useBudget').useBudget>
@@ -30,6 +32,17 @@ export default function MortgagePlanner({ budget, debtId, onClose }: { budget: B
   }, [scenario?.payment])
   if (!debt) return null
   const property = budget.data.properties?.find(p => p.id === debt.propertyId)
+  // The LTV projection is independent of the hypothetical new rate.
+  const projection = basis === 'renewal' && scenario?.error && !(rate >= 0 && rate <= 100)
+    ? mortgageScenario(debt, 0, basis) : scenario
+  const marketBalance = basis === 'today' ? debt.currentBalance : projection?.balance ?? null
+  const ltv = property ? mortgageLtv(property, budget.data.debts, debt.id, marketBalance) : null
+  const marketUnavailable = !property ? 'Link this mortgage to a property in Details to see rates for its LTV.'
+    : property.isLet ? 'The published table covers residential remortgages. Buy-to-let rates are unavailable here.'
+    : !(property.estimatedValue > 0) ? 'Add an estimated value to the linked property to see rates for its LTV.'
+    : marketBalance == null ? 'Complete the renewal details or select today’s balance to see market rates.'
+    : ltv == null ? 'A positive mortgage balance is needed to compare market rates.'
+    : null
   const review = mortgageReviews(budget.data).find(r => r.debt.id === debt.id)
   const scenarioPayment = scenario?.payment
   const impact = scenarioPayment != null ? mortgageImpact(budget.data, debt.id, scenarioPayment) : null
@@ -48,13 +61,14 @@ export default function MortgagePlanner({ budget, debtId, onClose }: { budget: B
         {view === 'overview' && <div className="max-w-[600px] mx-auto space-y-4">
           <section className="panel p-5"><div className="flex items-center gap-2 text-label text-muted"><Home size={18} /> Current monthly payment</div><div className="text-[42px] font-semibold num mt-2">{fmtBudget(debt.monthlyPayment)}</div><div className="flex justify-between border-t border-line mt-4 pt-3 text-label"><span>Outstanding balance</span><b className="num">{fmt(debt.currentBalance)}</b></div><div className="flex justify-between mt-3 text-label"><span>Current rate</span><b>{debt.interestRate > 0 || debt.mortgage?.rateConfirmed ? `${debt.interestRate}%` : 'Not confirmed'}</b></div><p className="text-caption text-muted mb-0 mt-2">Balance as of {dateText(debt.mortgage?.balanceDate)}</p></section>
           <section className="rounded-2xl bg-fill p-4"><div className="flex items-center gap-2 text-label font-medium"><CalendarDays size={18} /> Current deal ends</div><div className="text-[22px] font-semibold mt-1">{dateText(debt.mortgage?.dealEnds)}</div><p className="text-label text-muted mt-1 mb-0">{review ? review.stage === 'ended' ? 'Deal-end date passed. Confirm your current rate and payment.' : `Review from ${dateText(review.reviewFrom)}` : 'Add your deal-end date for renewal reminders. Tracker or variable deals may not have one.'}</p></section>
-          <button onClick={() => setView('rates')} className="w-full rounded-xl min-h-[50px] bg-ink text-on-ink font-semibold">Explore rate changes</button>
+          <button onClick={() => setView('rates')} className="w-full rounded-xl min-h-[50px] bg-ink text-on-ink font-semibold">Explore market rates and payments</button>
           <button onClick={() => setView('details')} className="w-full rounded-xl min-h-[50px] border border-line text-ink font-medium flex gap-2 items-center justify-center"><Pencil size={17} /> Edit mortgage details</button>
           <p className="text-caption text-muted">Mortgage ends {dateText(debt.mortgage?.maturityDate)}. {debt.mortgage?.repaymentType === 'interestOnly' ? 'Interest-only: the capital remains due at the end.' : 'The mortgage end date is separate from your current rate deal.'}</p>
         </div>}
         {view === 'details' && <MortgageDetailsForm key={debt.id} debt={debt} budget={budget} onSaved={() => setView('overview')} />}
         {view === 'rates' && <div className="lg:grid lg:grid-cols-2 gap-7 items-start">
           <div><label className="block text-[15px] font-medium mb-2" htmlFor="mortgage-basis">Calculation basis</label><select id="mortgage-basis" value={basis} onChange={e => setBasis(e.target.value as typeof basis)} className={`${inputClass} w-full mb-4`}><option value="today">If the rate changed today</option><option value="renewal">When this deal ends</option></select>
+            <MortgageMarketRates ltv={ltv} unavailable={marketUnavailable} renewal={basis === 'renewal'} onUse={setRateText} />
             <label className="block text-[15px] font-medium mb-2" htmlFor="scenario-rate">Scenario interest rate (%)</label>
             <div className="flex gap-2"><button aria-label="Decrease rate by 0.5 percentage points" onClick={() => setRateText(String(Math.max(0, (Number.isFinite(rate) ? rate : 0) - .5)))} className="bg-fill rounded-xl min-w-[60px] min-h-[48px]">−0.5</button><input id="scenario-rate" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={rateText} onChange={e => setRateText(e.target.value)} className={`${inputClass} min-w-0 w-full text-center text-[24px] font-semibold num`} /><button aria-label="Increase rate by 0.5 percentage points" onClick={() => setRateText(String(Math.min(100, (Number.isFinite(rate) ? rate : 0) + .5)))} className="bg-fill rounded-xl min-w-[60px] min-h-[48px]">+0.5</button></div><p className="text-caption text-muted mt-2 mb-5">Buttons change the rate by percentage points. These are scenarios, not lender offers.</p>
             {scenario?.error && <div className="rounded-xl bg-fill p-4"><p className="text-label mt-0 mb-2">{scenario.error}</p><button onClick={() => setView('details')} className="underline text-label min-h-[44px]">Add or check details</button></div>}
