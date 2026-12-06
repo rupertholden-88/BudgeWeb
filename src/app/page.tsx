@@ -213,7 +213,7 @@ export default function HomePage() {
   )
 
   return (
-    <div className="flex h-[100dvh] bg-bg">
+    <div className="fixed inset-x-0 top-0 flex h-[100dvh] overflow-hidden bg-bg">
 
       {toast && (
         <div role="status" aria-live="polite" className="fixed bottom-24 lg:bottom-8 inset-x-0 lg:left-[220px] z-[1000] flex justify-center pointer-events-none px-4">
@@ -268,7 +268,7 @@ export default function HomePage() {
         </div>
       </aside>
 
-      <div className="flex flex-col flex-1 min-w-0">
+      <div className="flex flex-col flex-1 min-w-0 min-h-0">
         <header className="lg:hidden shrink-0 px-5 pt-[max(12px,env(safe-area-inset-top))] pb-1">
           <div className="mx-auto w-full max-w-[600px] flex items-center justify-between min-h-[56px]">
             <Brand />
@@ -279,7 +279,7 @@ export default function HomePage() {
         {mortgageId && <MortgagePlanner key={mortgageId} budget={budget} debtId={mortgageId} onClose={() => setMortgageId(null)} />}
 
         <main
-          className="flex-1 overflow-hidden touch-pan-y"
+          className="flex-1 min-h-0 overflow-hidden touch-pan-y"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
