@@ -162,6 +162,12 @@ export function useBudget() {
     })
   }
 
+  const recordIsaAmount = (owner: Exclude<Owner, 'JOINT'>, taxYear: number, kind: 'total' | 'payment', pence: number) => {
+    if (!Number.isSafeInteger(pence) || pence < 0 || (kind === 'payment' && pence === 0)) return
+    const entry = { id: uuid(), owner, taxYear, kind, pence, recordedAt: new Date().toISOString() }
+    mutate(b => ({ ...b, isaRecords: [...(b.isaRecords ?? []), entry] }))
+  }
+
   const updateOwnerName = (owner: Owner, name: string) => {
     if (!name.trim()) return
     mutate(b => ({ ...b, nameNiamh: owner === 'NIAMH' ? name.trim() : b.nameNiamh, nameRupert: owner === 'RUPERT' ? name.trim() : b.nameRupert, nameJoint: owner === 'JOINT' ? name.trim() : b.nameJoint }))
@@ -679,7 +685,7 @@ export function useBudget() {
 
   return {
     data, user, authLoading, cloudLoading, localLoading, savedAt, isRefreshing, totals, regularTotals,
-    signIn, signOutUser, refreshFromCloud,
+    signIn, signOutUser, refreshFromCloud, recordIsaAmount,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
     updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,

@@ -16,7 +16,9 @@ const TABS: { value: WealthTab; label: string }[] = [
 const STORAGE_KEY = 'budge-wealth-navigation'
 const validTab = (value: unknown): value is WealthTab => TABS.some(t => t.value === value)
 
-export default function WealthScreen({ budget, focusBorrowing, onBorrowingFocusHandled, focusPropertyId, onFocusHandled, focusMortgageId, onMortgageFocusHandled, onOpenMortgage, onOpenInsurance }: {
+export default function WealthScreen({ budget, onOpenAdvisor, focusSection, onSectionHandled, focusBorrowing, onBorrowingFocusHandled, focusPropertyId, onFocusHandled, focusMortgageId, onMortgageFocusHandled, onOpenMortgage, onOpenInsurance }: {
+  onOpenAdvisor: (owner: 'NIAMH' | 'RUPERT') => void
+  focusSection?: 'accounts' | 'pensions' | null; onSectionHandled?: () => void
   budget: BudgetHook; focusBorrowing?: boolean; onBorrowingFocusHandled?: () => void; focusPropertyId?: string | null; onFocusHandled?: () => void
   focusMortgageId?: string | null; onMortgageFocusHandled?: () => void
   onOpenMortgage: (id: string) => void; onOpenInsurance?: (policyId?: string) => void
@@ -77,6 +79,10 @@ export default function WealthScreen({ budget, focusBorrowing, onBorrowingFocusH
     if (ready && focusBorrowing) { selectTab('borrowing'); onBorrowingFocusHandled?.() }
   }, [ready, focusBorrowing]) // eslint-disable-line
 
+  useEffect(() => {
+    if (ready && focusSection) { selectTab(focusSection); onSectionHandled?.() }
+  }, [ready, focusSection]) // eslint-disable-line
+
   const { data } = budget
   const worth = netWorth(data, monthKey())
   const mortgages = data.debts.filter(d => d.type === 'MORTGAGE')
@@ -119,7 +125,7 @@ export default function WealthScreen({ budget, focusBorrowing, onBorrowingFocusH
           </section>
           {otherDebts.length > 0 && <button onClick={() => selectTab('borrowing')} className="w-full card p-4 flex items-center gap-3 text-left cursor-pointer"><CreditCard size={20} className="text-muted" /><span className="flex-1"><strong className="block text-[15px] font-medium">Other borrowing</strong><span className="text-label text-muted">Loans, cards and other balances</span></span><strong className="num">{fmt(otherDebts.reduce((sum, debt) => sum + debt.currentBalance, 0))}</strong><ChevronRight size={17} className="text-muted" /></button>}
         </div>}
-        {ready && (tab === 'accounts' || tab === 'pensions' || tab === 'property') && <SavingsScreen key={tab} section={tab} budget={budget} focusPropertyId={focusPropertyId} onFocusHandled={onFocusHandled} onOpenInsurance={onOpenInsurance} onOpenMortgage={onOpenMortgage} />}
+        {ready && (tab === 'accounts' || tab === 'pensions' || tab === 'property') && <SavingsScreen onOpenAdvisor={onOpenAdvisor} key={tab} section={tab} budget={budget} focusPropertyId={focusPropertyId} onFocusHandled={onFocusHandled} onOpenInsurance={onOpenInsurance} onOpenMortgage={onOpenMortgage} />}
         {ready && tab === 'borrowing' && <DebtsScreen budget={budget} onOpenMortgage={onOpenMortgage} />}
       </div>
     </div>

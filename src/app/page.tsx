@@ -10,22 +10,24 @@ import Brand from '@/components/Brand'
 import SettingsScreen from '@/components/SettingsScreen'
 import { TabFilter } from '@/lib/models'
 import { needsAttention } from '@/lib/attention'
-import { Wallet, BarChart3, Landmark, Settings as Cog, User, CheckCircle, CalendarClock } from 'lucide-react'
+import { Wallet, BarChart3, Landmark, Settings as Cog, User, CheckCircle, CalendarClock, Compass } from 'lucide-react'
 
+const AdvisorScreen = dynamic(() => import('@/components/AdvisorScreen'))
 const ChartsScreen = dynamic(() => import('@/components/ChartsScreen'))
 const InsuranceScreen = dynamic(() => import('@/components/InsuranceScreen'))
 const RenewalsScreen = dynamic(() => import('@/components/RenewalsScreen'))
 
-type Screen = 'budget' | 'charts' | 'wealth' | 'renewals' | 'settings' | 'insurance'
+type Screen = 'advisor' | 'budget' | 'charts' | 'wealth' | 'renewals' | 'settings' | 'insurance'
 
 const NAV = [
   { id: 'budget'   as Screen, label: 'Budget',   Icon: Wallet },
   { id: 'charts'   as Screen, label: 'Analysis', Icon: BarChart3 },
   { id: 'wealth'   as Screen, label: 'Wealth',   Icon: Landmark },
   { id: 'renewals' as Screen, label: 'Renewals', Icon: CalendarClock },
+  { id: 'advisor' as Screen, label: 'Advisor', Icon: Compass },
 ]
 
-const SCREEN_ORDER: Screen[] = ['budget', 'charts', 'wealth', 'renewals']
+const SCREEN_ORDER = NAV.map(item => item.id)
 
 
 function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
@@ -110,6 +112,8 @@ export default function HomePage() {
   const [focusPolicyId, setFocusPolicyId] = useState<string | null>(null)
   const openInsurance = (from: Screen, policyId?: string) => { setInsuranceFrom(from); setFocusPolicyId(policyId ?? null); setScreen('insurance') }
   const navScreen: Screen = screen === 'insurance' ? insuranceFrom : screen
+  const [advisorOwner, setAdvisorOwner] = useState<'NIAMH' | 'RUPERT'>('NIAMH')
+  const [focusWealthSection, setFocusWealthSection] = useState<'accounts' | 'pensions' | null>(null)
   const [focusBorrowing, setFocusBorrowing] = useState(false)
   const [mortgageId, setMortgageId] = useState<string | null>(null)
   const [setupDone, setSetupDone] = useState(false)
@@ -283,9 +287,13 @@ export default function HomePage() {
           <div key={screen} className="h-full mx-auto w-full max-w-[640px] lg:max-w-[1080px] lg:pt-6 screen-enter">
             {screen === 'budget'   && <BudgetScreen   budget={budget} tab={activeTab} onTabChange={setTab} onNavigateToDebts={() => { setFocusBorrowing(true); setScreen('wealth') }} onOpenInsurance={id => openInsurance('budget', id)} onOpenRenewals={() => setScreen('renewals')} onToast={showToast} />}
             {screen === 'charts'   && <ChartsScreen   budget={budget} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
+            {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
+              setFocusWealthSection(section)
+              setScreen('wealth')
+            }} />}
             {screen === 'renewals' && <RenewalsScreen budget={budget} onOpenMortgage={setMortgageId} onOpenInsurance={id => openInsurance('renewals', id)} onUploadInsurance={() => openInsurance('renewals', '__upload')} onToast={showToast} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} />}
             {screen === 'insurance' && <InsuranceScreen budget={budget} backLabel={NAV.find(n => n.id === insuranceFrom)?.label ?? 'Back'} onBack={() => setScreen(insuranceFrom)} focusPolicyId={focusPolicyId} onFocusHandled={() => setFocusPolicyId(null)} onToast={showToast} onOpenSettings={() => setScreen('settings')} />}
-            {screen === 'wealth'   && <WealthScreen   budget={budget} focusBorrowing={focusBorrowing} onBorrowingFocusHandled={() => setFocusBorrowing(false)} onOpenMortgage={setMortgageId} focusPropertyId={focusPropertyId} onFocusHandled={() => setFocusPropertyId(null)} onOpenInsurance={id => openInsurance('wealth', id)} />}
+            {screen === 'wealth'   && <WealthScreen   onOpenAdvisor={owner => { setAdvisorOwner(owner); setScreen('advisor') }} budget={budget} focusSection={focusWealthSection} onSectionHandled={() => setFocusWealthSection(null)} focusBorrowing={focusBorrowing} onBorrowingFocusHandled={() => setFocusBorrowing(false)} onOpenMortgage={setMortgageId} focusPropertyId={focusPropertyId} onFocusHandled={() => setFocusPropertyId(null)} onOpenInsurance={id => openInsurance('wealth', id)} />}
             {screen === 'settings' && <SettingsScreen budget={budget} onToast={showToast} />}
           </div>
         </main>

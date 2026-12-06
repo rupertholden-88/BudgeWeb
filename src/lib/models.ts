@@ -301,7 +301,15 @@ export interface FinancialHealthCache {
 }
 /** Running total across every check ever run on this account — the cache above only holds the latest. */
 export interface FinancialHealthUsage { totalRuns: number; totalCostUsd: number }
-export interface BudgetData { categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
+export interface IsaRecord {
+  id: string
+  owner: Exclude<Owner, 'JOINT'>
+  taxYear: number // calendar year in which the UK tax year starts
+  recordedAt: string
+  kind: 'total' | 'payment'
+  pence: number
+}
+export interface BudgetData { isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
   /** Annual gross salary — optional, lets pension contributions be judged against the gross-based 8% minimum. */
   grossNiamh?: number; grossRupert?: number
   /** Day of the month take-home pay lands (1-31). Shared fallback from before paydays were per person. */

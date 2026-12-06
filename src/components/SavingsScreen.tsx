@@ -172,7 +172,8 @@ function AssetRow({ asset, owner, today, updateAsset, updateAssetFields, deleteA
   )
 }
 
-function OwnerPanel({ owner, name, budget, addAsset, updateAsset, updateAssetFields, deleteAsset, today }: {
+function OwnerPanel({ owner, name, budget, onOpenAdvisor, addAsset, updateAsset, updateAssetFields, deleteAsset, today }: {
+  onOpenAdvisor?: (owner: 'NIAMH' | 'RUPERT') => void
   owner: Owner; name: string; budget: BudgetHook['data']; today: string
   addAsset: BudgetHook['addAsset']
   updateAsset: BudgetHook['updateAsset']
@@ -197,6 +198,9 @@ function OwnerPanel({ owner, name, budget, addAsset, updateAsset, updateAssetFie
         {assets.map(asset => (
           <AssetRow key={asset.id} asset={asset as any} owner={owner} today={today} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
         ))}
+        {owner !== 'JOINT' && onOpenAdvisor && assets.some(a => ['CASH_ISA', 'STOCKS_SHARES_ISA', 'LIFETIME_ISA'].includes(a.type)) && (
+          <button className="min-h-[44px] text-label underline underline-offset-4" onClick={() => onOpenAdvisor(owner)}>Track {name}’s ISA allowance</button>
+        )}
         {adding ? (
           <div className="flex flex-col gap-2 mt-2">
             <input
@@ -281,7 +285,7 @@ function PensionOwnerPanel({ owner, name, budget, addAsset, updateAsset, updateA
   )
 }
 
-export default function SavingsScreen({ budget, focusPropertyId, onFocusHandled, onOpenInsurance, onOpenMortgage, section = 'accounts' }: { section?: 'accounts' | 'pensions' | 'property'; onOpenMortgage?: (id: string) => void; budget: BudgetHook; focusPropertyId?: string | null; onFocusHandled?: () => void; onOpenInsurance?: (policyId?: string) => void }) {
+export default function SavingsScreen({ budget, onOpenAdvisor, focusPropertyId, onFocusHandled, onOpenInsurance, onOpenMortgage, section = 'accounts' }: { onOpenAdvisor?: (owner: 'NIAMH' | 'RUPERT') => void; section?: 'accounts' | 'pensions' | 'property'; onOpenMortgage?: (id: string) => void; budget: BudgetHook; focusPropertyId?: string | null; onFocusHandled?: () => void; onOpenInsurance?: (policyId?: string) => void }) {
   const { data, addAsset, updateAsset, updateAssetFields, deleteAsset, resyncInterest } = budget
   const today = monthKey()
 
@@ -374,9 +378,9 @@ export default function SavingsScreen({ budget, focusPropertyId, onFocusHandled,
       </div>
 
       {/* Owner panels */}
-      <OwnerPanel owner="NIAMH"  name={n1} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
-      <OwnerPanel owner="RUPERT" name={n2} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
-      <OwnerPanel owner="JOINT"  name={n3} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
+      <OwnerPanel onOpenAdvisor={onOpenAdvisor} owner="NIAMH"  name={n1} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
+      <OwnerPanel onOpenAdvisor={onOpenAdvisor} owner="RUPERT" name={n2} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
+      <OwnerPanel onOpenAdvisor={onOpenAdvisor} owner="JOINT"  name={n3} budget={data} today={today} addAsset={addAsset} updateAsset={updateAsset} updateAssetFields={updateAssetFields} deleteAsset={deleteAsset} />
 
       {/* Interest income */}
       {byOwner.length > 0 && (
