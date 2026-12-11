@@ -12,6 +12,7 @@ export type DebtType = 'CREDIT_CARD' | 'PERSONAL_LOAN' | 'CAR_FINANCE' | 'MORTGA
  * treat it as personal spending and understate that person's contribution.
  */
 export interface LineItem { id: string; label: string; amount: number; priority: SpendingPriority; renewalDate?: string; autoRenews?: boolean; sharedContribution?: boolean; insuranceProvider?: string; insuranceCoverAmount?: number; propertyId?: string
+  payslips?: import('./payslip').Payslip[]
   /** Overrides Budge's guess of whether this is a subscription or contract (shown on Renewals). */
   recurring?: 'subscription' | 'contract' | 'none'
   /** Chosen icon (a key of ITEM_ICONS); otherwise guessed from the name. */
