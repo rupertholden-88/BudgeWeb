@@ -47,16 +47,17 @@ function scanPayslip(text: string) {
     const match = line.match(/^\s*(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
     const amount = match?.[1].replace(/,/g, '')
     if (amount && toPence(amount) != null) candidates.add(amount)
-    const label = line.match(/\b(?:pay(?:ment)? date|date paid)\s*:?\s*(.+?)\s*$/i)?.[1]
+    const dateLine = line.replace(/^\s*your take[ -]home pay is\s+(?:£|GBP)\s*[\d,]+\s*\.\s*\d{2}\s+for\s+/i, 'Pay date ')
+    const label = dateLine.match(/\b(?:pay(?:ment)?\s+date|date\s+(?:paid|of\s+payment))\s*:?\s*((?:\d{4}-\d{2}-\d{2}|\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*(?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}))(?!\d)/i)?.[1]
     if (!label) continue
     const isoDate = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-    const numeric = label.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/)
-    const named = label.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/)
+    const numeric = label.match(/^(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})$/)
+    const named = label.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})$/i)
     const day = isoDate?.[3] ?? numeric?.[1] ?? named?.[1]
     const month = isoDate?.[2] ?? numeric?.[2] ?? (named && String(printedMonth(named[2])))
     const year = isoDate?.[1] ?? numeric?.[3] ?? named?.[3]
     if (day && month && year) {
-      const iso = year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0')
+      const iso = (year.length === 2 ? '20' + year : year) + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0')
       const parsed = new Date(iso + 'T12:00:00Z')
       if (Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) dates.add(iso)
     }
@@ -74,7 +75,7 @@ export function payslipPayMonth(text: string) {
   const months = new Set(Array.from(dates, date => date.slice(0, 7)))
   if (months.size) return months.size === 1 ? Array.from(months)[0] : ''
   for (const line of text.split(/\r?\n/)) {
-    const label = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip for)\s*:?\s+([A-Za-z]+)\s+(\d{4})\s*$/i)
+    const label = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip for)\s*:?\s*([A-Za-z]+)\s+(\d{4})\s*$/i)
     const month = label && printedMonth(label[1])
     if (label && month) months.add(label[2] + '-' + String(month).padStart(2, '0'))
   }

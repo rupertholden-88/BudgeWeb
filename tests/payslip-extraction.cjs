@@ -1,0 +1,48 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+
+const modules = {}
+function load(name) {
+  if (modules[name]) return modules[name]
+  const compiled = ts.transpileModule(fs.readFileSync('src/lib/' + name + '.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  })
+  const exports = {}
+  new Function('exports', 'require', compiled.outputText)(exports, path => load(path.slice(2)))
+  return modules[name] = exports
+}
+const { readPayLines } = load('localPayslip')
+const { payslipPayMonth, payslipTaxFields } = load('childcareIncome')
+
+test('extracts a narrative date, net pay and side-by-side deductions', () => {
+  const text = [
+    'Your take home pay is £2,150 .00 for 28 October 2026',
+    'This is what your pay is made up of... This has been paid out for you...',
+    'Salary £3,000 .00 PAYE Tax -£525 .00',
+    'Bonus £200.00 National Insurance -£250.00',
+    'Pension Contribution -£275.00 Total £775.00',
+    'Total £2,925.00',
+    'This means your net pay is £2,150.00',
+    'Good news - your employer has also paid £120.00 into',
+    'your Pension Fund this period, making a total of £395.00',
+  ].join('\n')
+  assert.equal(payslipPayMonth(text), '2026-10')
+  assert.equal(payslipTaxFields(text).date, '2026-10-28')
+  assert.deepEqual(readPayLines(text).amounts, {
+    net: 2150, basic: 3000, tax: 525, bonus: 200, ni: 250, pension: 275, employerPension: 120,
+  })
+  assert.equal(payslipTaxFields(text).amount, '')
+})
+
+test('keeps cumulative and ambiguous totals out of the period figures', () => {
+  const text = 'Gross pay (YTD) £32,000.00\nBonus £200.00 £800.00\nNet pay £1,900.00\nYear to date\nGross pay £32,000.00\nBonus £800.00\n'
+  assert.deepEqual(readPayLines(text).amounts, { net: 1900 })
+  assert.equal(readPayLines('Net pay £1,900.00\nNet pay £1,800.00').amounts.net, undefined)
+})
+
+test('allows labelled dates in a line of document fields without guessing the year', () => {
+  assert.equal(payslipPayMonth('Pay date: 26 / 11 / 2026  Employee number 321'), '2026-11')
+  assert.equal(payslipPayMonth('Your take-home pay is £1,800.00 for 31 February 2026'), '')
+})

@@ -164,7 +164,7 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       {bonusHistory.length > 0 ? <>
         <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
         <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
-      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm the latest payslip date to match the remaining months. You can record older slips under Import or review payslips on the relevant Budget income entry.'}</p>}
+      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm the latest payslip date to match the remaining months. You can record older slips under Analysis → Income tracker.'}</p>}
       <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison because the tax year changes on 6 April and older records only store the month.</p>
     </div>}
     </div>)}

@@ -11,6 +11,7 @@ import { insurancePolicies, insuranceGaps } from '@/lib/insurance'
 import { StatCard } from './ui'
 import CombineCards from './CombineCards'
 import JointHistory from './JointHistory'
+import AnalysisIncomeTracker from './AnalysisIncomeTracker'
 
 type BudgetHook = ReturnType<typeof import('@/hooks/useBudget').useBudget>
 
@@ -504,8 +505,10 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
 
   if (totals.totalInc === 0 && totals.totalExp === 0) {
     return (
-      <div className="h-full flex items-center justify-center p-8">
-        <p className="text-muted text-sm text-center">Add some figures on the Budget tab to see analysis.</p>
+      <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
+        <h1 className="text-[30px] leading-9 font-semibold mt-0 mb-4">Analysis</h1>
+        <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
+        <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
       </div>
     )
   }
@@ -536,8 +539,9 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
         />
       </div>
 
-      <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
+      <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
 
+      <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
       <JointHistory data={data} />
 
       {/* Time-sensitive first: 0% expiries, then renewals; then Fair Share,
