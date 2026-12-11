@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import InstallSupport from '@/components/InstallSupport'
 // Self-hosted fonts: no runtime request to Google, works offline.
 import '@fontsource-variable/figtree/wght.css'
 import '@fontsource/dm-serif-display/400.css'
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             if (palette && palette !== 'classic') document.documentElement.setAttribute('data-palette', palette)
           } catch(e) {}
         `}} />
+        <InstallSupport />
         {children}
       </body>
     </html>
