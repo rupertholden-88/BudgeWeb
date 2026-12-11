@@ -26,6 +26,7 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
   const [apply, setApply] = useState(false)
   const [text, setText] = useState('')
   const [pdf, setPdf] = useState<File | null>(null)
+  const [queue, setQueue] = useState<File[]>([])
   const [batch, setBatch] = useState<File[] | null>(null)
   const [preview, setPreview] = useState('')
   const [ai, setAI] = useState(false)
@@ -77,6 +78,15 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
     } finally { setBusy(false) }
   }
 
+  function addFiles(input: HTMLInputElement) {
+    const picked = Array.from(input.files ?? [])
+    input.value = ''
+    if (!picked.length) return
+    const pdfs = picked.filter(file => /\.pdf$/i.test(file.name) || file.type === 'application/pdf')
+    setMessage(pdfs.length ? '' : 'No PDFs found in that selection.')
+    if (pdfs.length) setQueue(current => [...current, ...pdfs])
+  }
+
   async function startReview() {
     setBusy(true)
     setApply(false)
@@ -89,6 +99,7 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
     const latest = slips.map(slip => slip.month).sort().reverse()[0]
     if (latest) select(latest)
     setBatch(null)
+    setQueue([])
     setMessage(slipCount(slips.length) + ' saved.')
   }} />
 
@@ -98,26 +109,35 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
       {preview && <a className="inline-block underline min-h-[44px]" href={preview} target="_blank" rel="noreferrer">Open original payslip</a>}
     </div>}
     {!draft && !pdf && <div className="space-y-3">
-      <p>Choose a folder or select multiple monthly GBP payslips for this income entry. Review the figures together and save the batch.</p>
-      <label className="block">Import payslip PDFs
-        <input className="block max-w-full" type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={e => {
-          const selected = Array.from(e.target.files ?? [])
-          if (selected.length > 1) setBatch(selected)
-          else if (selected[0]) { setPdf(selected[0]); void reviewPdf(selected[0]) }
-        }} />
+      <p>Add monthly GBP payslips for this income entry. If your file picker only lets you choose one PDF at a time, open it again to add more.</p>
+      <label className="block">{queue.length ? 'Add more payslip PDFs' : 'Add payslip PDFs'}
+        <input className="block max-w-full" type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={e => addFiles(e.currentTarget)} />
       </label>
-      <label className="block">Import payslip folder
-        <input {...folderInput} type="file" multiple className="block max-w-full" disabled={busy} onChange={e => {
-          const pdfs = Array.from(e.target.files ?? []).filter(file => /\.pdf$/i.test(file.name) || file.type === 'application/pdf')
-          if (pdfs.length) setBatch(pdfs)
-          else setMessage('No PDFs found in that folder.')
-        }} />
+      <label className="block">Add a payslip folder
+        <input {...folderInput} type="file" multiple className="block max-w-full" disabled={busy} onChange={e => addFiles(e.currentTarget)} />
       </label>
+      {queue.length > 0 && <div className="rounded-xl border border-line p-3">
+        <p className="font-semibold mt-0" role="status">{slipCount(queue.length)} ready to review</p>
+        <ul className="list-none p-0 my-2 max-h-40 overflow-auto">
+          {queue.map((file, index) => <li key={index} className="flex items-center justify-between gap-2">
+            <span className="min-w-0 break-words text-label">{file.name}</span>
+            <button type="button" className="shrink-0 min-h-[44px] px-2 underline text-label" aria-label={'Remove ' + file.name}
+              onClick={() => setQueue(current => current.filter((_, position) => position !== index))}>Remove</button>
+          </li>)}
+        </ul>
+        <button type="button" className="min-h-[44px] rounded-xl bg-ink text-on-ink px-3 font-semibold"
+          onClick={() => {
+            if (queue.length === 1) { setPdf(queue[0]); void reviewPdf(queue[0]) }
+            else setBatch(queue)
+          }}>Review {slipCount(queue.length)}</button>
+      </div>}
+      {queue.length === 0 && <>
       <label className="block">Payslip text
         <textarea className="block w-full p-2 rounded-xl bg-fill" rows={4} maxLength={24000} value={text} disabled={busy} onChange={e => setText(e.target.value)} spellCheck={false} />
       </label>
       <p className="text-caption text-muted">{ai ? 'AI reads the text on this device.' : 'This browser uses local matching to recognise labelled pay figures.'} Confirmed figures are saved with your budget.</p>
       <button className={button} disabled={busy} onClick={startReview}>{busy ? 'Reading…' : text.trim() ? 'Read pay figures' : 'Enter figures manually'}</button>
+      </>}
     </div>}
     {!draft && !pdf && ordered.length > 0 && <label className="block">Saved payslip month <select value={shown?.month} onChange={e => select(e.target.value)}>{ordered.map(s => <option key={s.month}>{s.month}</option>)}</select></label>}
     {shown && !(pdf && !draft) && <div key={pdf?.name ?? 'single'} className="space-y-2">
@@ -141,11 +161,11 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
           if (!valid) return
           onSave(draft, Boolean(newest && apply))
           select(draft.month)
-          setPdf(null); setDraft(null); setApply(false); setText(''); setMessage('Confirmed figures saved.')
+          setPdf(null); setQueue([]); setDraft(null); setApply(false); setText(''); setMessage('Confirmed figures saved.')
         }}>Save confirmed figures</button>
         {pdf && <button type="button" className={button + ' ml-2'} onClick={() => {
           setPdf(null); setDraft(null); setApply(false); setText(''); setMessage('')
-        }}>Skip this payslip</button>}
+        }}>Back to files</button>}
       </>}
     </div>}
     <p role="status">{message}</p>
