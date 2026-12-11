@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip } from '@/lib/payslip'
 
+import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
 
 type Props = { history: Payslip[]; income: string; onSave: (slip: Payslip, apply: boolean) => void }
@@ -39,6 +40,18 @@ function Review({ history, income, onSave }: Props) {
   const differences = shown && previous ? changes(shown, previous) : []
   const newest = draft && !history.some(s => s.month > draft.month)
   const valid = draft && validMonth(draft.month) && draft.amounts.net != null && draft.amounts.net >= 0 && Object.values(draft.amounts).every(Number.isFinite)
+  async function extractPdf(file: File) {
+    setBusy(true)
+    setText('')
+    setMessage('Reading PDF on this device…')
+    try {
+      const text = await readPayslipPdf(file, setMessage)
+      setText(text.slice(0, 24000))
+      setMessage(text ? 'Text extracted. Read the pay figures to start your review.' : 'No readable text found. You can enter the pay figures manually.')
+    } catch {
+      setMessage('Budge could not read this PDF. Try an unlocked copy or enter the figures manually.')
+    } finally { setBusy(false) }
+  }
   async function startReview() {
     setBusy(true); setApply(false); setMessage('')
     try {
@@ -52,11 +65,11 @@ function Review({ history, income, onSave }: Props) {
   }
   return <div className="mt-3 space-y-3 text-[15px]">
     {!draft && <div className="space-y-3">
-      <p>For a monthly GBP payslip, copy this period’s pay and deductions into the box. You can also enter the figures by hand.</p>
-      <label className="block">Open a PDF on this device (optional)
-        <input className="block max-w-full" type="file" accept="application/pdf" onChange={e => {
+      <p>For a monthly GBP payslip, choose the PDF or paste the pay and deductions into the box. You can also enter the figures by hand.</p>
+      <label className="block">Import a PDF from this device
+        <input className="block max-w-full" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e => {
           const file = e.target.files?.[0]
-          setPdf(file?.type === 'application/pdf' ? file : null)
+          if (file) { setPdf(file); void extractPdf(file) }
         }} />
       </label>
       {preview && <a className="inline-block underline min-h-[44px]" href={preview} target="_blank" rel="noreferrer">View payslip to copy text</a>}

@@ -1,0 +1,54 @@
+export const incomeLimit = 10_000_000
+export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'extraPay', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
+export type IncomeField = typeof incomeFields[number]
+export type IncomePlan = Partial<Record<IncomeField, string>> & { payDate?: string }
+export type Parent = 'NIAMH' | 'RUPERT'
+export type IncomePlans = Partial<Record<Parent, Record<number, IncomePlan>>>
+
+export function toPence(value: string) {
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(value)) return null
+  return Math.round(Number(value) * 100)
+}
+
+export function projectIncome(plan: IncomePlan) {
+  const count = plan.remainingPays ?? ''
+  if (!/^\d{1,3}$/.test(count) || Number(count) > 366) return null
+  const ytd = toPence(plan.taxableYtd ?? '')
+  const regular = toPence(Number(count) === 0 ? '0' : plan.regularPay ?? '')
+  const extra = toPence(plan.extraPay || '0')
+  const other = toPence(plan.otherIncome || '0')
+  const pension = toPence(plan.pensionNet || '0')
+  const giftAid = toPence(plan.giftAidNet || '0')
+  const gross = toPence(plan.grossRelief || '0')
+  if (ytd == null || regular == null || extra == null || other == null || pension == null || giftAid == null || gross == null) return null
+  const income = ytd + regular * Number(count) + extra + other
+  const relief = (pension + giftAid) * 1.25 + gross
+  const adjusted = income - relief
+  return { income, relief, adjusted, headroom: incomeLimit - adjusted }
+}
+
+// Only propose explicit, unambiguous cumulative taxable pay and pay dates.
+export function payslipTaxFields(text: string) {
+  const candidates = new Set<string>()
+  const dates = new Set<string>()
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
+    const amount = match?.[1].replace(/,/g, '')
+    if (amount && toPence(amount) != null) candidates.add(amount)
+    const date = line.match(/\b(?:pay(?:ment)? date|date paid)\s*:?\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\s*$/i)
+    if (date) {
+      const iso = date[3] + '-' + date[2].padStart(2, '0') + '-' + date[1].padStart(2, '0')
+      const parsed = new Date(iso + 'T12:00:00Z')
+      if (Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) dates.add(iso)
+    }
+  }
+  return { amount: candidates.size === 1 ? Array.from(candidates)[0] : '', date: dates.size === 1 ? Array.from(dates)[0] : '' }
+}
+
+export function incomeThresholdEffects(adjustedPence: number) {
+  return {
+    childcareOverLimit: adjustedPence > incomeLimit,
+    allowanceReduction: Math.min(1_257_000, Math.max(0, (adjustedPence - incomeLimit) / 2)),
+    childBenefitChargePercent: Math.min(100, Math.max(0, Math.floor((adjustedPence - 6_000_000) / 20_000))),
+  }
+}

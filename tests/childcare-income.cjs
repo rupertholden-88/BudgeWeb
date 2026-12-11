@@ -1,0 +1,39 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+
+const model = {}
+new Function('exports', ts.transpileModule(fs.readFileSync('src/lib/childcareIncome.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText)(model)
+
+test('uses the individual £100k boundary after grossing up qualifying cash contributions', () => {
+  const plan = { taxableYtd: '76500', regularPay: '8000', remainingPays: '3', extraPay: '1500',
+    otherIncome: '500', pensionNet: '1600', giftAidNet: '400' }
+  assert.equal(model.projectIncome(plan).headroom, 0)
+  assert.equal(model.projectIncome({ ...plan, otherIncome: '500.01' }).headroom, -1)
+  assert.equal(model.projectIncome({ ...plan, otherIncome: '499.99' }).headroom, 1)
+  assert.equal(model.projectIncome({ ...plan, grossRelief: '400' }).headroom, 40000)
+  assert.equal(model.projectIncome({ ...plan, remainingPays: '' }), null)
+})
+
+test('reads explicit cumulative taxable pay and rejects ambiguous or period-only figures', () => {
+  assert.deepEqual(model.payslipTaxFields('Net pay £2,450.62\nTaxable pay to date £77,201.50\nPay date 26/11/2026'),
+    { amount: '77201.50', date: '2026-11-26' })
+  assert.equal(model.payslipTaxFields('Taxable pay £7,201.50').amount, '')
+  assert.equal(model.payslipTaxFields('Taxable pay YTD £100.00 £200.00').amount, '')
+  assert.equal(model.payslipTaxFields('Taxable pay YTD £100.00\nYTD taxable gross £200.00').amount, '')
+  assert.equal(model.payslipTaxFields('Pay date 31/11/2026').date, '')
+})
+
+test('childcare, Child Benefit and Personal Allowance use distinct thresholds', () => {
+  const effects = model.incomeThresholdEffects
+  assert.equal(effects(6_019_999).childBenefitChargePercent, 0)
+  assert.equal(effects(6_020_000).childBenefitChargePercent, 1)
+  assert.equal(effects(8_000_000).childBenefitChargePercent, 100)
+  assert.equal(effects(10_000_000).childcareOverLimit, false)
+  assert.equal(effects(10_000_001).childcareOverLimit, true)
+  assert.equal(effects(10_100_000).allowanceReduction, 50_000)
+  assert.equal(effects(12_514_000).allowanceReduction, 1_257_000)
+})
