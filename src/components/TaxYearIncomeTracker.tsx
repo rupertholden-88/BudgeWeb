@@ -129,14 +129,14 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       </dl>
       <p className="text-label"><a className="underline" href="https://www.gov.uk/child-benefit-tax-charge">Child Benefit charge</a> · <a className="underline" href="https://www.gov.uk/income-tax-rates">Personal Allowance and Income Tax bands</a></p>
     </details>
-    <label className="block py-2 font-semibold">Import latest payslip PDF
+    <label className="block py-2 font-semibold">Read taxable pay to date from a PDF
       <input className="block max-w-full mt-1 text-label font-normal" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e => {
         const picked = e.target.files?.[0]
         e.target.value = ''
         if (picked) { setFile(picked); void read(picked) }
       }} />
     </label>
-    <p className="text-caption text-muted">Choose a PDF from Documents / Payslips. The file and OCR text stay on your device. Confirmed figures are saved with your budget.</p>
+    <p className="text-caption text-muted">Choose one payslip for this tax year to update the forecast. The PDF and recognised text stay on your device. To import payslip history, use Import or review payslips in the Income tracker.</p>
     {status && <p role="status" className="text-label">{status}</p>}
     {draft && <div className="border border-line p-3 rounded-xl my-3 space-y-2">
       <label className="block">Pay date for this tax year<input type="date" className={input} value={draft.date} onChange={e => setDraft({ ...draft, date: e.target.value })} /></label>
@@ -164,7 +164,7 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       {bonusHistory.length > 0 ? <>
         <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
         <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
-      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm the latest payslip date to match the remaining months. You can record older slips under Analysis → Income tracker.'}</p>}
+      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm a pay date for this forecast to match the remaining months. You can record older slips under Analysis → Income tracker.'}</p>}
       <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison because the tax year changes on 6 April and older records only store the month.</p>
     </div>}
     </div>)}
