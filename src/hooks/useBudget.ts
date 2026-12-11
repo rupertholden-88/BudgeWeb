@@ -162,6 +162,16 @@ export function useBudget() {
     })
   }
 
+  const updateChildcarePlan = (owner: import('@/lib/childcareIncome').Parent, year: number, patch: import('@/lib/childcareIncome').IncomePlan) => {
+    mutate(b => {
+      const plans = b.childcarePlans ?? {}
+      const person = plans[owner] ?? {}
+      const plan = person[year] ?? {}
+      if (patch.payDate && plan.payDate && patch.payDate < plan.payDate) return b
+      return { ...b, childcarePlans: { ...plans, [owner]: { ...person, [year]: { ...plan, ...patch } } } }
+    })
+  }
+
   const recordIsaAmount = (owner: Exclude<Owner, 'JOINT'>, taxYear: number, kind: 'total' | 'payment', pence: number) => {
     if (!Number.isSafeInteger(pence) || pence < 0 || (kind === 'payment' && pence === 0)) return
     const entry = { id: uuid(), owner, taxYear, kind, pence, recordedAt: new Date().toISOString() }
@@ -697,7 +707,7 @@ export function useBudget() {
 
   return {
     data, user, authLoading, cloudLoading, localLoading, savedAt, isRefreshing, totals, regularTotals,
-    signIn, signOutUser, refreshFromCloud, recordIsaAmount,
+    signIn, signOutUser, refreshFromCloud, recordIsaAmount, updateChildcarePlan,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
     savePayslip, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
