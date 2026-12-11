@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
-import { incomeFields, incomeThresholdEffects, payslipTaxFields, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
+import { incomeFields, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 
@@ -29,6 +29,9 @@ export default function ChildcareTracker({ data, owner, onUpdate }: { data: Budg
   const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
   const plan = data.childcarePlans?.[owner]?.[year] ?? {}
   const projection = projectIncome(plan)
+  const bonusHistory = previousBonuses(year, plan.payDate ?? '', data.categories
+    .filter(category => category.owner === owner && category.type === 'INCOME')
+    .flatMap(category => category.items.flatMap(item => item.payslips ?? [])))
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
   return <details className="panel mb-4 px-4 py-2">
     <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
@@ -40,7 +43,7 @@ export default function ChildcareTracker({ data, owner, onUpdate }: { data: Budg
       {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
     </select></label>
     <p className="text-label text-muted">6 April {year} to 5 April {year + 1}</p>
-    <TrackerForm key={owner + ':' + year} year={year} plan={plan} update={patch => onUpdate(owner, year, patch)} />
+    <TrackerForm key={owner + ':' + year} year={year} plan={plan} bonusHistory={bonusHistory} update={patch => onUpdate(owner, year, patch)} />
     <p className="text-caption text-muted">Exactly £100,000 meets the upper-income test. Other eligibility conditions also apply.</p>
     <p className="text-label flex flex-wrap gap-3 py-2">
       <a className="underline" href="https://www.gov.uk/guidance/adjusted-net-income">HMRC income calculation</a>
@@ -49,7 +52,9 @@ export default function ChildcareTracker({ data, owner, onUpdate }: { data: Budg
   </details>
 }
 
-function TrackerForm({ year, plan, update }: { year: number; plan: IncomePlan; update: (patch: IncomePlan) => void }) {
+function TrackerForm({ year, plan, bonusHistory, update }: {
+  year: number; plan: IncomePlan; bonusHistory: ReturnType<typeof previousBonuses>; update: (patch: IncomePlan) => void
+}) {
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<ReturnType<typeof payslipTaxFields> | null>(null)
@@ -125,10 +130,19 @@ function TrackerForm({ year, plan, update }: { year: number; plan: IncomePlan; u
     </div>}
     {plan.payDate && <p className="text-caption text-muted">Payslip dated {plan.payDate.split('-').reverse().join('/')}</p>}
     <p className="text-caption text-muted">Use £0 for any totals you know are zero. The projection treats blank extra income and relief as £0.</p>
-    {incomeFields.map(field => <label key={field} className="block border-t border-line py-2">
+    {incomeFields.map(field => <div key={field}><label className="block border-t border-line py-2">
       <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
       <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={plan[field] ?? ''} onChange={e => update({ [field]: e.target.value })} />
       <span className="text-caption text-muted">{copy[field][1]}</span>
-    </label>)}
+    </label>
+    {field === 'bonus' && <div className="bg-fill rounded-xl p-3 mb-3 text-label">
+      <p className="font-semibold mt-0">Bonuses in the same remaining months last tax year</p>
+      {bonusHistory.length > 0 ? <>
+        <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
+        <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
+      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm the latest payslip date to match the remaining months. You can record older slips under Import or review payslips on the relevant Budget income entry.'}</p>}
+      <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison because the tax year changes on 6 April and older records only store the month.</p>
+    </div>}
+    </div>)}
   </>
 }

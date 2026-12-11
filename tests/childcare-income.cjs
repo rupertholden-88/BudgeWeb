@@ -49,3 +49,11 @@ test('identifies when an expected bonus crosses the childcare threshold', () => 
   assert.equal(over.bonusTakesOver, true)
   assert.equal(model.projectIncome({ ...salary, otherIncome: '5000', bonus: '1' }).bonusTakesOver, false)
 })
+
+test('finds only last year’s bonuses for months after the latest confirmed payday', () => {
+  const slip = (month, bonus) => ({ month, amounts: { bonus } })
+  assert.deepEqual(model.previousBonuses(2026, '2026-11-26', [
+    slip('2025-11', 100), slip('2025-12', 1000.01), slip('2026-01', 500),
+    slip('2026-04', 400), slip('2026-12', 700), slip('2024-12', 250),
+  ]), [{ month: '2025-12', pence: 100001 }, { month: '2026-01', pence: 50000 }])
+})

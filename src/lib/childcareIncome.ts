@@ -56,3 +56,23 @@ export function incomeThresholdEffects(adjustedPence: number) {
     childBenefitChargePercent: Math.min(100, Math.max(0, Math.floor((adjustedPence - 6_000_000) / 20_000))),
   }
 }
+
+/** Compare confirmed monthly records only. April needs exact pay dates to assign a tax year. */
+export function previousBonuses(
+  taxYear: number,
+  paidThrough: string,
+  slips: { month: string; amounts: { bonus?: number } }[],
+) {
+  const end = (taxYear + 1) + '-03'
+  const month = paidThrough.slice(0, 7)
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < taxYear + '-04' || month > end) return []
+  const past = (value: string) => (Number(value.slice(0, 4)) - 1) + value.slice(4)
+  const totals = new Map<string, number>()
+  for (const slip of slips) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(slip.month) || slip.month.endsWith('-04')) continue
+    const amount = slip.amounts.bonus
+    if (slip.month <= past(month) || slip.month > past(end) || amount == null || !Number.isFinite(amount) || amount <= 0) continue
+    totals.set(slip.month, (totals.get(slip.month) ?? 0) + Math.round(amount * 100))
+  }
+  return Array.from(totals, ([month, pence]) => ({ month, pence })).sort((a, b) => a.month.localeCompare(b.month))
+}
