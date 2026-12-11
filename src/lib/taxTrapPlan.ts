@@ -1,7 +1,7 @@
 import { ukTaxYear } from './advisor'
 import { incomeLimit, incomeThresholdEffects, previousBonuses, projectIncome, toPence, type IncomePlan } from './childcareIncome'
 import type { Payslip } from './payslip'
-import { periodTaxablePay, sortedPayslips } from './payslipHistory'
+import { periodTaxablePay, slipsWithEffectiveBonuses } from './payslipHistory'
 
 export interface TaxYearTrajectoryPoint {
   month: string
@@ -79,7 +79,7 @@ export function buildTaxTrapAnalysis(plan: IncomePlan, slips: Payslip[] | undefi
   const effects = incomeThresholdEffects(projection.adjusted)
 
   const months = taxYearMonths(taxYear)
-  const ordered = sortedPayslips(slips)
+  const ordered = slipsWithEffectiveBonuses(slips)
   const inYear = ordered.filter(s => {
     if (s.payDate) {
       const d = new Date(s.payDate + 'T12:00:00Z')

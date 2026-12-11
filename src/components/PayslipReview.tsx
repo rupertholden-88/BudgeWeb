@@ -7,7 +7,7 @@ import PayslipBatch from './PayslipBatch'
 import { payslipPayMonth } from '@/lib/childcareIncome'
 import { enrichPayslipTaxMeta, readPayslipImport } from '@/lib/readPayslipImport'
 import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
-import { periodTaxablePay, summarizePayslips } from '@/lib/payslipHistory'
+import { effectiveBonusesByMonth, periodTaxablePay, summarizePayslips } from '@/lib/payslipHistory'
 
 type Props = {
   history: Payslip[]
@@ -332,9 +332,13 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
             <dd className="m-0 text-caption text-muted">across {summary.count} {summary.count === 1 ? 'month' : 'months'}</dd>
           </div>
           <div className="rounded-xl bg-panel p-2.5">
-            <dt className="text-caption text-muted">Bonuses recorded</dt>
-            <dd className="m-0 mt-0.5 font-semibold num">{gbp(summary.totalBonuses)}</dd>
-            <dd className="m-0 text-caption text-muted">{summary.bonusMonths > 0 ? `in ${summary.bonusMonths} ${summary.bonusMonths === 1 ? 'month' : 'months'}` : 'none recorded'}</dd>
+            <dt className="text-caption text-muted">Bonuses &amp; extra pay</dt>
+            <dd className="m-0 mt-0.5 font-semibold num">{summary.bonusesInferred && summary.totalBonuses > 0 ? `~${gbp(summary.totalBonuses)}` : gbp(summary.totalBonuses)}</dd>
+            <dd className="m-0 text-caption text-muted">
+              {summary.bonusMonths > 0
+                ? `in ${summary.bonusMonths} ${summary.bonusMonths === 1 ? 'month' : 'months'}${summary.bonusesInferred ? ' · est. from spikes' : ''}`
+                : 'none recorded'}
+            </dd>
           </div>
           <div className="rounded-xl bg-panel p-2.5">
             <dt className="text-caption text-muted">Latest pension</dt>
@@ -354,40 +358,51 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
         {(() => {
           const hasGross = ordered.some(s => s.amounts.gross != null)
           const hasBasic = ordered.some(s => s.amounts.basic != null)
+          const detectedBonuses = effectiveBonusesByMonth(history)
           return (
-            <div className="overflow-x-auto max-h-60 overflow-y-auto rounded-xl bg-panel border border-line">
-              <table className="w-full text-label num border-collapse">
-                <thead>
-                  <tr className="text-muted text-left border-b border-line">
-                    <th className="py-2 px-3 font-medium">Month</th>
-                    <th className="py-2 px-2 text-right font-medium">Take-home</th>
-                    <th className="py-2 px-2 text-right font-medium">Taxable</th>
-                    {hasGross && <th className="py-2 px-2 text-right font-medium">Gross</th>}
-                    {!hasGross && hasBasic && <th className="py-2 px-2 text-right font-medium">Basic</th>}
-                    <th className="py-2 px-3 text-right font-medium">Bonus</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ordered.map(s => {
-                    const isSelected = shown?.month === s.month
-                    return (
-                      <tr
-                        key={s.month}
-                        onClick={() => select(s.month)}
-                        className={`border-t border-line cursor-pointer ${isSelected ? 'bg-fill font-semibold' : 'hover:bg-fill/50'}`}
-                      >
-                        <td className="py-2 px-3">{fmtMonthLabel(s.month)}</td>
-                        <td className="py-2 px-2 text-right">{gbp(s.amounts.net)}</td>
-                        <td className="py-2 px-2 text-right text-muted">{gbp(periodTaxablePay(s))}</td>
-                        {hasGross && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.gross)}</td>}
-                        {!hasGross && hasBasic && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.basic)}</td>}
-                        <td className="py-2 px-3 text-right text-muted">{s.amounts.bonus ? gbp(s.amounts.bonus) : '—'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="overflow-x-auto max-h-60 overflow-y-auto rounded-xl bg-panel border border-line">
+                <table className="w-full text-label num border-collapse">
+                  <thead>
+                    <tr className="text-muted text-left border-b border-line">
+                      <th className="py-2 px-3 font-medium">Month</th>
+                      <th className="py-2 px-2 text-right font-medium">Take-home</th>
+                      <th className="py-2 px-2 text-right font-medium">Taxable</th>
+                      {hasGross && <th className="py-2 px-2 text-right font-medium">Gross</th>}
+                      {!hasGross && hasBasic && <th className="py-2 px-2 text-right font-medium">Basic</th>}
+                      <th className="py-2 px-3 text-right font-medium">Bonus / extra</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ordered.map(s => {
+                      const isSelected = shown?.month === s.month
+                      const bonus = detectedBonuses.get(s.month)
+                      return (
+                        <tr
+                          key={s.month}
+                          onClick={() => select(s.month)}
+                          className={`border-t border-line cursor-pointer ${isSelected ? 'bg-fill font-semibold' : 'hover:bg-fill/50'}`}
+                        >
+                          <td className="py-2 px-3">{fmtMonthLabel(s.month)}</td>
+                          <td className="py-2 px-2 text-right">{gbp(s.amounts.net)}</td>
+                          <td className="py-2 px-2 text-right text-muted">{gbp(periodTaxablePay(s))}</td>
+                          {hasGross && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.gross)}</td>}
+                          {!hasGross && hasBasic && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.basic)}</td>}
+                          <td className="py-2 px-3 text-right text-muted" title={bonus?.inferred ? 'Estimated from taxable pay above surrounding regular months' : undefined}>
+                            {bonus ? `${bonus.inferred ? '~' : ''}${gbp(bonus.amount)}` : '—'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {summary.bonusesInferred && (
+                <p className="text-caption text-muted m-0">
+                  Figures marked ~ are estimated from one-off taxable pay spikes above surrounding regular months.
+                </p>
+              )}
+            </>
           )
         })()}
       </div>

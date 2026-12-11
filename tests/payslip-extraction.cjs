@@ -148,3 +148,31 @@ test('prevents YTD gross leaks across lines or columns and populates tax-year in
   assert.equal(at3k.monthsNeeded, 3)
   assert.equal(at3k.latestStartMonth, '2027-01') // Jan, Feb, Mar
 })
+
+test('infers unlabelled one-off bonuses from taxable pay spikes without mistaking salary-sacrifice step changes', () => {
+  const { effectiveBonusesByMonth, deriveTaxYearPlan } = load('payslipHistory')
+  const slips = [
+    { month: '2026-02', amounts: { net: 5040.50, basic: 7708.34, tax: 1900, ni: 382.42, pension: 385.42 } }, // taxable 7322.92
+    { month: '2026-03', amounts: { net: 11040.50, basic: 7708.34, tax: 5700, ni: 582.42, pension: 385.42 } }, // taxable 17322.92 (+10000 bonus)
+    { month: '2026-04', payDate: '2026-04-28', amounts: { net: 5040.50, basic: 7708.34, tax: 1900, ni: 382.42, pension: 385.42 } },
+    { month: '2026-05', payDate: '2026-05-28', amounts: { net: 5040.50, basic: 7708.34, tax: 1900, ni: 382.42, pension: 385.42 } },
+    { month: '2026-06', payDate: '2026-06-26', amounts: { net: 5330.49, basic: 7708.34, tax: 2100, ni: 392.43, pension: 385.42 } }, // taxable 7822.92 (+500)
+    { month: '2026-07', payDate: '2026-07-28', amounts: { net: 5040.50, basic: 7708.34, tax: 1900, ni: 382.42, pension: 385.42 } }, // taxable 7322.92
+    { month: '2026-08', payDate: '2026-08-28', amounts: { net: 4511.82, basic: 7708.34, tax: 1550, ni: 348.99, pension: 385.42 } }, // taxable 6410.81 (new sacrifice)
+    { month: '2026-09', payDate: '2026-09-28', amounts: { net: 4946.42, basic: 7708.34, tax: 1850, ni: 364.39, pension: 385.42 } }, // taxable 7160.81 (+750)
+    { month: '2026-10', payDate: '2026-10-28', amounts: { net: 4511.43, basic: 7708.34, tax: 1550, ni: 349.38, pension: 385.42 } }, // taxable 6410.81
+    { month: '2026-11', payDate: '2026-11-27', amounts: { net: 4511.42, basic: 7708.34, tax: 1550, ni: 349.39, pension: 385.42 } }, // taxable 6410.81
+  ]
+  const detected = effectiveBonusesByMonth(slips)
+  assert.deepEqual(detected.get('2026-03'), { amount: 10000, inferred: true })
+  assert.deepEqual(detected.get('2026-06'), { amount: 500, inferred: true })
+  assert.deepEqual(detected.get('2026-09'), { amount: 750, inferred: true })
+  assert.equal(detected.get('2026-07'), undefined)
+  assert.equal(detected.get('2026-08'), undefined)
+  assert.equal(detected.get('2026-10'), undefined)
+  assert.equal(detected.get('2026-11'), undefined)
+
+  // Feeds the inferred March bonus straight into 2026/27 expected taxable bonuses
+  const derived = deriveTaxYearPlan(slips, 2026)
+  assert.equal(derived.plan.bonus, '10000.00')
+})

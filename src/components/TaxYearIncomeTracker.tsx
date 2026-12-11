@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
 import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
-import { deriveTaxYearPlan, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
+import { deriveTaxYearPlan, slipsWithEffectiveBonuses, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
@@ -52,7 +52,7 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
   const effectivePlan = mergeWithDerived(savedPlan, derived)
   const projection = projectIncome(effectivePlan)
   const effectivePayThrough = effectivePlan.payDate || derived?.toMonth || ''
-  const bonusHistory = previousBonuses(year, effectivePayThrough, ownerSlips)
+  const bonusHistory = previousBonuses(year, effectivePayThrough, slipsWithEffectiveBonuses(ownerSlips))
 
   const slipYears = ownerSlips.flatMap(s => {
     const [y, m] = s.month.split('-').map(Number)

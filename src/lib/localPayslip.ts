@@ -9,7 +9,7 @@ const aliases: Record<PayField, RegExp> = {
   net: /^(?:total\s+)?(?:net pay this period|net(?: pay| payment| wages| salary| amount)?|(?:amount|total) (?:paid|payable)|take[ -]home(?: pay)?)\b/i,
   gross: /^(?:total\s+gross(?:\s+(?:pay|earnings|wages|salary))?|gross\s+(?:pay|earnings|wages|salary))(?:\s+this\s+period)?(?!\s+(?:for\s+tax|taxable))\b/i,
   basic: /^(?:basic (?:pay|salary|wages)|(?:regular|monthly) (?:pay|salary)|salary|normal pay)\b/i,
-  bonus: /^(?:(?:annual|performance|discretionary|quarterly|monthly|cash) )?bonus(?: payment| pay)?\b/i,
+  bonus: /^(?:(?:[a-z0-9&/-]+\s+){0,3}bonus(?:es)?(?:\s+(?:pay(?:ment)?|award))?|(?:(?:sales|monthly|quarterly|annual)\s+)?commission(?:\s+pay(?:ment)?)?|(?:(?:annual|short[\s-]term|management|sales|cash|performance)\s+)?incentive(?:\s+(?:pay(?:ment)?|plan|bonus|award))?|profit\s+shar(?:e|ing)|(?:spot|recognition|performance|cash|retention|referral|staff)\s+award|variable\s+pay)\b/i,
   overtime: /^overtime(?: pay)?\b/i,
   tax: /^(?:paye(?: income)?(?: tax)?|income tax|tax(?: deducted| paid)?)\b/i,
   ni: /^(?:employee(?:'s)? (?:ni|nic|national insurance)|national insurance(?: contributions?)?|ni contributions?|ee ni(?:c)?|nic)\b/i,
