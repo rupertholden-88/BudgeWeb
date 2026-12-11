@@ -14,6 +14,7 @@ const copy: Record<IncomeField, [string, string]> = {
   remainingPays: ['Paydays remaining', 'Count paydays after the pay-to-date figure, through 5 April. Enter 0 after the final payday.'],
   bonus: ['Expected taxable bonuses', 'Include bonuses still due by 5 April. Bonuses already in taxable pay to date are counted there.'],
   extraPay: ['Other taxable pay still expected', 'Include overtime and other employment pay outside the regular estimate.'],
+  nurserySacrifice: ['New workplace nursery salary sacrifice', 'Only enter the qualifying extra salary you expect to give up by 5 April that is still included in the future pay above. Leave blank if your forecast pay already reflects the full sacrifice.'],
   otherIncome: ['Other taxable income for the year', 'Include taxable interest and dividends before their allowances, taxable benefits outside payroll, pensions and taxable profits. Leave out ISA income.'],
   pensionNet: ['Relief-at-source pension payments', 'Enter the amount you pay from your own pocket. £80 paid gives £100 relief. Leave out employer contributions and pension already deducted from taxable pay.'],
   giftAidNet: ['Gift Aid donations', 'Enter qualifying donations for this year before the charity claims relief.'],
@@ -61,6 +62,8 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const projection = projectIncome(plan)
+  const completePayInputs = toPence(plan.taxableYtd ?? '') != null && /^\d{1,3}$/.test(plan.remainingPays ?? '')
+    && (Number(plan.remainingPays) === 0 || toPence(plan.regularPay ?? '') != null)
   const effects = projection && incomeThresholdEffects(projection.adjusted)
   async function read(pdf: File, force = false) {
     setBusy(true)
@@ -89,8 +92,10 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       {projection.headroomBeforeBonus >= 0
         ? <p className="text-label my-1">Bonus room before reaching £100,000: {money(Math.floor(projection.headroomBeforeBonus))}.</p>
         : <p className="text-label my-1">Your projection is already over £100,000 before expected bonuses.</p>}
+      {projection.nursery > 0 && <p className="text-caption my-1">Projected pay includes {money(projection.nursery)} less taxable earnings from the new workplace nursery sacrifice.</p>}
       <p className="text-caption my-1">Projected taxable income {money(projection.income)} less relief {money(projection.relief)}.</p>
     </div> : <p className="text-label text-muted">Enter taxable pay to date and your remaining paydays to see a projection.</p>}
+    {!projection && completePayInputs && <p role="status" className="text-label text-neg">Check the amounts and remaining paydays. New nursery sacrifice must fit within the salary and other pay still expected before bonuses.</p>}
     <details className="my-3 border-y border-line py-2">
       <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">What changes at each income threshold?</summary>
       <dl className="text-label space-y-2">
@@ -122,8 +127,8 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       {older && <p className="text-label">A newer payslip is already recorded.</p>}
       <p className="text-caption text-muted">This replaces the cumulative pay figure. Include pay from other jobs if needed, then update remaining paydays.</p>
       <button type="button" className={button} disabled={!validImport} onClick={() => {
-        update({ taxableYtd: draft.amount, payDate: draft.date, remainingPays: '' })
-        setDraft(null); setFile(null); setText(''); setStatus('Taxable pay to date saved. Update remaining paydays to refresh the projection.')
+        update({ taxableYtd: draft.amount, payDate: draft.date, remainingPays: '', nurserySacrifice: '' })
+        setDraft(null); setFile(null); setText(''); setStatus('Taxable pay to date saved. Update remaining paydays and any new nursery sacrifice for the rest of the tax year.')
       }}>Use confirmed figures</button>
       {file && <button type="button" className={button + ' ml-2'} onClick={() => void read(file, true)}>Retry with OCR</button>}
       {text && <details><summary className="cursor-pointer py-2 text-label">See recognised text</summary><pre className="whitespace-pre-wrap break-words max-h-48 overflow-auto text-caption">{text}</pre></details>}
@@ -134,6 +139,7 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
       <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={plan[field] ?? ''} onChange={e => update({ [field]: e.target.value })} />
       <span className="text-caption text-muted">{copy[field][1]}</span>
+      {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
     </label>
     {field === 'bonus' && <div className="bg-fill rounded-xl p-3 mb-3 text-label">
       <p className="font-semibold mt-0">Bonuses in the same remaining months last tax year</p>

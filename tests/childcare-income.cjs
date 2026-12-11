@@ -57,3 +57,14 @@ test('finds only last year’s bonuses for months after the latest confirmed pay
     slip('2026-04', 400), slip('2026-12', 700), slip('2024-12', 250),
   ]), [{ month: '2025-12', pence: 100001 }, { month: '2026-01', pence: 50000 }])
 })
+
+test('subtracts new qualifying nursery sacrifice once from forecast pay only', () => {
+  const plan = { taxableYtd: '72000', remainingPays: '3', regularPay: '8000', bonus: '5000' }
+  assert.equal(model.projectIncome(plan).bonusTakesOver, true)
+  const withNewSacrifice = model.projectIncome({ ...plan, nurserySacrifice: '1500' })
+  assert.equal(withNewSacrifice.adjusted, 9_950_000)
+  assert.equal(withNewSacrifice.headroomBeforeBonus, 550000)
+  assert.equal(withNewSacrifice.bonusTakesOver, false)
+  assert.equal(model.projectIncome({ ...plan, nurserySacrifice: '29000.01' }), null)
+  assert.equal(model.projectIncome({ ...plan, regularPay: '7500' }).adjusted, withNewSacrifice.adjusted)
+})
