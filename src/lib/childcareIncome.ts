@@ -53,9 +53,12 @@ export function payslipTaxFields(text: string) {
 }
 
 export function incomeThresholdEffects(adjustedPence: number) {
+  const standardAllowance = 1_257_000
+  const allowanceReduction = Math.min(standardAllowance, Math.max(0, (adjustedPence - incomeLimit) / 2))
   return {
     childcareOverLimit: adjustedPence > incomeLimit,
-    allowanceReduction: Math.min(1_257_000, Math.max(0, (adjustedPence - incomeLimit) / 2)),
+    allowanceReduction,
+    allowanceRemaining: standardAllowance - allowanceReduction,
     childBenefitChargePercent: Math.min(100, Math.max(0, Math.floor((adjustedPence - 6_000_000) / 20_000))),
   }
 }

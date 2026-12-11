@@ -35,6 +35,10 @@ test('childcare, Child Benefit and Personal Allowance use distinct thresholds', 
   assert.equal(effects(10_000_000).childcareOverLimit, false)
   assert.equal(effects(10_000_001).childcareOverLimit, true)
   assert.equal(effects(10_100_000).allowanceReduction, 50_000)
+  assert.equal(effects(10_000_000).allowanceRemaining, 1_257_000)
+  assert.equal(effects(11_000_000).allowanceRemaining, 757_000)
+  assert.equal(effects(12_514_000).allowanceRemaining, 0)
+  assert.equal(effects(15_000_000).allowanceRemaining, 0)
   assert.equal(effects(12_514_000).allowanceReduction, 1_257_000)
 })
 
