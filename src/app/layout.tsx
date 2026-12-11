@@ -6,6 +6,8 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Budge',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icons/budge-192.png' },
   description: 'A shared household budget for two.',
 }
 

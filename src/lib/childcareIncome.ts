@@ -34,22 +34,51 @@ export function projectIncome(plan: IncomePlan) {
     bonusTakesOver: bonus > 0 && headroomBeforeBonus >= 0 && headroom < 0 }
 }
 
+const calendarMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+function printedMonth(name: string) {
+  return calendarMonths.findIndex(month => month.toLowerCase() === name.toLowerCase() || month.slice(0, 3).toLowerCase() === name.toLowerCase()) + 1
+}
+
 // Only propose explicit, unambiguous cumulative taxable pay and pay dates.
-export function payslipTaxFields(text: string) {
+function scanPayslip(text: string) {
   const candidates = new Set<string>()
   const dates = new Set<string>()
   for (const line of text.split(/\r?\n/)) {
     const match = line.match(/^\s*(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
     const amount = match?.[1].replace(/,/g, '')
     if (amount && toPence(amount) != null) candidates.add(amount)
-    const date = line.match(/\b(?:pay(?:ment)? date|date paid)\s*:?\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\s*$/i)
-    if (date) {
-      const iso = date[3] + '-' + date[2].padStart(2, '0') + '-' + date[1].padStart(2, '0')
+    const label = line.match(/\b(?:pay(?:ment)? date|date paid)\s*:?\s*(.+?)\s*$/i)?.[1]
+    if (!label) continue
+    const isoDate = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    const numeric = label.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/)
+    const named = label.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/)
+    const day = isoDate?.[3] ?? numeric?.[1] ?? named?.[1]
+    const month = isoDate?.[2] ?? numeric?.[2] ?? (named && String(printedMonth(named[2])))
+    const year = isoDate?.[1] ?? numeric?.[3] ?? named?.[3]
+    if (day && month && year) {
+      const iso = year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0')
       const parsed = new Date(iso + 'T12:00:00Z')
       if (Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) dates.add(iso)
     }
   }
-  return { amount: candidates.size === 1 ? Array.from(candidates)[0] : '', date: dates.size === 1 ? Array.from(dates)[0] : '' }
+  return { amount: candidates.size === 1 ? Array.from(candidates)[0] : '', dates }
+}
+
+export function payslipTaxFields(text: string) {
+  const { amount, dates } = scanPayslip(text)
+  return { amount, date: dates.size === 1 ? Array.from(dates)[0] : '' }
+}
+
+export function payslipPayMonth(text: string) {
+  const { dates } = scanPayslip(text)
+  const months = new Set(Array.from(dates, date => date.slice(0, 7)))
+  if (months.size) return months.size === 1 ? Array.from(months)[0] : ''
+  for (const line of text.split(/\r?\n/)) {
+    const label = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip for)\s*:?\s+([A-Za-z]+)\s+(\d{4})\s*$/i)
+    const month = label && printedMonth(label[1])
+    if (label && month) months.add(label[2] + '-' + String(month).padStart(2, '0'))
+  }
+  return months.size === 1 ? Array.from(months)[0] : ''
 }
 
 export function incomeThresholdEffects(adjustedPence: number) {
