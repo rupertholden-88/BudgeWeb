@@ -133,4 +133,18 @@ test('prevents YTD gross leaks across lines or columns and populates tax-year in
   assert.equal(derived.plan.bonus, '5000.00') // from 2026-03
   assert.deepEqual(derived.missingMonths, [])
   assert.equal(projectIncome(derived.plan).adjusted, 4_820_000) // £48,200.00 in pence
+
+  // £100k tax trap analysis & salary sacrifice start timing
+  const { buildTaxTrapAnalysis, sacrificeStartTiming } = load('taxTrapPlan')
+  const trapPlan = { taxableYtd: '72000.00', regularPay: '8000.00', remainingPays: '4', bonus: '5000.00' } // £109,000 total -> £9,000 over £100k
+  const analysis = buildTaxTrapAnalysis(trapPlan, [], 2026)
+  assert.equal(analysis.excessPence, 900_000)
+  assert.equal(analysis.monthlySacrificePence, 225_000) // £2,250/payday across 4 paydays
+  assert.equal(analysis.sippCashPence, 720_000) // £7,200 cash paid into SIPP
+  assert.equal(analysis.incomeTaxSavedPence, 540_000) // 60% of £9,000 = £5,400
+  assert.equal(analysis.crossingMonth, '2027-03')
+  const at3k = sacrificeStartTiming(analysis, 3000)
+  assert.equal(at3k.fitsBeforeApril, true)
+  assert.equal(at3k.monthsNeeded, 3)
+  assert.equal(at3k.latestStartMonth, '2027-01') // Jan, Feb, Mar
 })

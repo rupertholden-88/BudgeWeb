@@ -18,7 +18,7 @@ export default function AnalysisIncomeTracker({ budget, onOpenBudget, defaultOpe
   })
   const totalRecorded = sources.reduce((sum, s) => sum + (s.item.payslips?.length ?? 0), 0)
   const source = sources.find(entry => entry.id === selection) ?? sources[0]
-  return <details open={defaultOpen} className="panel my-4 px-4 py-2">
+  return <details open={defaultOpen ?? totalRecorded > 0} className="panel my-4 px-4 py-2">
     <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
       Income &amp; payslip history
       <span className="block text-caption text-muted font-normal">

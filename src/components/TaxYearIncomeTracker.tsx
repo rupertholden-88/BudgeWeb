@@ -6,6 +6,8 @@ import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, pr
 import { deriveTaxYearPlan, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
+import type { Payslip } from '@/lib/payslip'
+import TaxTrapInfographic from './TaxTrapInfographic'
 
 export type UpdateChildcarePlan = (owner: Parent, year: number, patch: IncomePlan) => void
 
@@ -73,6 +75,7 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
     <TrackerForm
       key={owner + ':' + year}
       year={year}
+      ownerSlips={ownerSlips}
       savedPlan={savedPlan}
       effectivePlan={effectivePlan}
       derived={derived}
@@ -87,8 +90,9 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
   </details>
 }
 
-function TrackerForm({ year, savedPlan, effectivePlan, derived, effectivePayThrough, bonusHistory, update }: {
+function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effectivePayThrough, bonusHistory, update }: {
   year: number
+  ownerSlips: Payslip[]
   savedPlan: IncomePlan
   effectivePlan: IncomePlan
   derived: DerivedTaxYearPlan | null
@@ -174,6 +178,7 @@ function TrackerForm({ year, savedPlan, effectivePlan, derived, effectivePayThro
     )}
 
     {projection && effects ? <div aria-live="polite" className="my-3 space-y-3">
+      <TaxTrapInfographic plan={effectivePlan} slips={ownerSlips} taxYear={year} />
       <div className="bg-fill rounded-xl p-3">
       <p className="text-label my-0">Projected adjusted net income</p>
       <p className="text-[26px] font-semibold num my-1">{money(projection.adjusted)}</p>
