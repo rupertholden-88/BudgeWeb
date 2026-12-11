@@ -1,5 +1,5 @@
 export const incomeLimit = 10_000_000
-export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'extraPay', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
+export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'bonus', 'extraPay', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
 export type IncomeField = typeof incomeFields[number]
 export type IncomePlan = Partial<Record<IncomeField, string>> & { payDate?: string }
 export type Parent = 'NIAMH' | 'RUPERT'
@@ -15,16 +15,20 @@ export function projectIncome(plan: IncomePlan) {
   if (!/^\d{1,3}$/.test(count) || Number(count) > 366) return null
   const ytd = toPence(plan.taxableYtd ?? '')
   const regular = toPence(Number(count) === 0 ? '0' : plan.regularPay ?? '')
+  const bonus = toPence(plan.bonus || '0')
   const extra = toPence(plan.extraPay || '0')
   const other = toPence(plan.otherIncome || '0')
   const pension = toPence(plan.pensionNet || '0')
   const giftAid = toPence(plan.giftAidNet || '0')
   const gross = toPence(plan.grossRelief || '0')
-  if (ytd == null || regular == null || extra == null || other == null || pension == null || giftAid == null || gross == null) return null
-  const income = ytd + regular * Number(count) + extra + other
+  if (ytd == null || regular == null || bonus == null || extra == null || other == null || pension == null || giftAid == null || gross == null) return null
+  const income = ytd + regular * Number(count) + bonus + extra + other
   const relief = (pension + giftAid) * 1.25 + gross
   const adjusted = income - relief
-  return { income, relief, adjusted, headroom: incomeLimit - adjusted }
+  const headroom = incomeLimit - adjusted
+  const headroomBeforeBonus = headroom + bonus
+  return { income, relief, adjusted, headroom, headroomBeforeBonus,
+    bonusTakesOver: bonus > 0 && headroomBeforeBonus >= 0 && headroom < 0 }
 }
 
 // Only propose explicit, unambiguous cumulative taxable pay and pay dates.

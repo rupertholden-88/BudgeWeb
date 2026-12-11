@@ -12,7 +12,8 @@ const copy: Record<IncomeField, [string, string]> = {
   taxableYtd: ['Taxable employment pay to date', 'Include all jobs in this tax year once. Check whether your latest payslip already includes pay from an earlier job.'],
   regularPay: ['Taxable pay per remaining payday', 'Estimate the usual amount after salary sacrifice and net-pay pension deductions.'],
   remainingPays: ['Paydays remaining', 'Count paydays after the pay-to-date figure, through 5 April. Enter 0 after the final payday.'],
-  extraPay: ['Extra taxable pay still expected', 'Include bonuses, overtime and other employment pay outside the regular estimate.'],
+  bonus: ['Expected taxable bonuses', 'Include bonuses still due by 5 April. Bonuses already in taxable pay to date are counted there.'],
+  extraPay: ['Other taxable pay still expected', 'Include overtime and other employment pay outside the regular estimate.'],
   otherIncome: ['Other taxable income for the year', 'Include taxable interest and dividends before their allowances, taxable benefits outside payroll, pensions and taxable profits. Leave out ISA income.'],
   pensionNet: ['Relief-at-source pension payments', 'Enter the amount you pay from your own pocket. £80 paid gives £100 relief. Leave out employer contributions and pension already deducted from taxable pay.'],
   giftAidNet: ['Gift Aid donations', 'Enter qualifying donations for this year before the charity claims relief.'],
@@ -79,6 +80,10 @@ function TrackerForm({ year, plan, update }: { year: number; plan: IncomePlan; u
       <p className="text-label my-0">Projected adjusted net income</p>
       <p className="text-[26px] font-semibold num my-1">{money(projection.adjusted)}</p>
       <p className="font-semibold my-1">{projection.headroom === 0 ? 'At the £100,000 limit' : money(Math.abs(projection.headroom)) + (projection.headroom > 0 ? ' below the limit' : ' over the limit')}</p>
+      {projection.bonusTakesOver && <p className="text-label font-semibold text-neg my-1">Your expected bonus takes you over the childcare limit.</p>}
+      {projection.headroomBeforeBonus >= 0
+        ? <p className="text-label my-1">Bonus room before reaching £100,000: {money(Math.floor(projection.headroomBeforeBonus))}.</p>
+        : <p className="text-label my-1">Your projection is already over £100,000 before expected bonuses.</p>}
       <p className="text-caption my-1">Projected taxable income {money(projection.income)} less relief {money(projection.relief)}.</p>
     </div> : <p className="text-label text-muted">Enter taxable pay to date and your remaining paydays to see a projection.</p>}
     <details className="my-3 border-y border-line py-2">

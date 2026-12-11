@@ -37,3 +37,15 @@ test('childcare, Child Benefit and Personal Allowance use distinct thresholds', 
   assert.equal(effects(10_100_000).allowanceReduction, 50_000)
   assert.equal(effects(12_514_000).allowanceReduction, 1_257_000)
 })
+
+test('identifies when an expected bonus crosses the childcare threshold', () => {
+  const salary = { taxableYtd: '72000', regularPay: '8000', remainingPays: '3' }
+  const atLimit = model.projectIncome({ ...salary, bonus: '4000' })
+  assert.equal(atLimit.headroomBeforeBonus, 400000)
+  assert.equal(atLimit.headroom, 0)
+  assert.equal(atLimit.bonusTakesOver, false)
+  const over = model.projectIncome({ ...salary, bonus: '4000.01' })
+  assert.equal(over.headroom, -1)
+  assert.equal(over.bonusTakesOver, true)
+  assert.equal(model.projectIncome({ ...salary, otherIncome: '5000', bonus: '1' }).bonusTakesOver, false)
+})
