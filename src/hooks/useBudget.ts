@@ -268,6 +268,18 @@ export function useBudget() {
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey ? c : { ...c, items: c.items.map(i => i.id === itemId ? { ...i, amount } : i) }) }))
   }
 
+  const savePayslip = (catKey: string, itemId: string, slip: import('@/lib/payslip').Payslip, apply: boolean) => {
+    mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey || c.type !== 'INCOME' ? c : {
+      ...c, items: c.items.map(item => {
+        if (item.id !== itemId) return item
+        const history = item.payslips ?? []
+        const updateIncome = apply && slip.amounts.net != null && !history.some(s => s.month > slip.month)
+        return { ...item, amount: updateIncome ? slip.amounts.net! : item.amount,
+          payslips: [...history.filter(s => s.month !== slip.month), slip] }
+      }),
+    }) }))
+  }
+
   const updateItemPaymentSchedule = (catKey: string, itemId: string, fields: Pick<LineItem, 'paymentMonths' | 'paymentDay'>) => {
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey ? c : { ...c, items: c.items.map(i => i.id === itemId ? { ...i, ...fields } : i) }) }))
   }
@@ -688,7 +700,7 @@ export function useBudget() {
     signIn, signOutUser, refreshFromCloud, recordIsaAmount,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
-    updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
+    savePayslip, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
     updateGrossIncome, updatePayday, addProperty, updateProperty, updatePropertyEnergy, deleteProperty,
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,
