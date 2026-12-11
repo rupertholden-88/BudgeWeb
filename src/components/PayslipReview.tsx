@@ -5,7 +5,7 @@ import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip 
 
 import PayslipBatch from './PayslipBatch'
 import { payslipPayMonth } from '@/lib/childcareIncome'
-import { readPayslipPdf } from '@/lib/readPayslipPdf'
+import { readPayslipImport } from '@/lib/readPayslipImport'
 import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
 
 type Props = { history: Payslip[]; income: string; onSave: (slip: Payslip, apply: boolean) => void; onSaveBatch: (slips: Payslip[]) => void }
@@ -67,10 +67,10 @@ function Review({ history, income, onSave, onSaveBatch }: Props) {
     setDraft(null)
     setMessage('Reading PDF on this device…')
     try {
-      const extracted = (await readPayslipPdf(file, setMessage)).slice(0, 24000)
-      setText(extracted)
-      setMessage(extracted ? '' : 'No readable text found. You can enter the figures manually or skip this file.')
-      setDraft(await makeDraft(extracted))
+      const result = await readPayslipImport(file, ai ? localModel() : undefined, setMessage)
+      setText(result.text)
+      setMessage(result.text ? '' : 'No readable text found. You can enter the figures manually or skip this file.')
+      setDraft(result.slip)
     } catch {
       setDraft({ month: '', amounts: {} })
       setMessage('Budge could not read this PDF. Enter the figures from the original or skip this file.')
