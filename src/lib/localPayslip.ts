@@ -7,7 +7,7 @@ export function localModel(): LocalModel | undefined {
 }
 const aliases: Record<PayField, RegExp> = {
   net: /^(?:total\s+)?(?:net pay this period|net(?: pay| payment| wages| salary| amount)?|(?:amount|total) (?:paid|payable)|take[ -]home(?: pay)?)\b/i,
-  gross: /^(?:total )?gross (?:pay|earnings|wages|salary)(?: this period)?\b/i,
+  gross: /^(?:total\s+gross(?:\s+(?:pay|earnings|wages|salary))?|gross\s+(?:pay|earnings|wages|salary))(?:\s+this\s+period)?(?!\s+(?:for\s+tax|taxable))\b/i,
   basic: /^(?:basic (?:pay|salary|wages)|(?:regular|monthly) (?:pay|salary)|salary|normal pay)\b/i,
   bonus: /^(?:(?:annual|performance|discretionary|quarterly|monthly|cash) )?bonus(?: payment| pay)?\b/i,
   overtime: /^overtime(?: pay)?\b/i,
@@ -67,7 +67,56 @@ function parseMoneyRow(line: string): number[] | null {
   return values.length >= 2 ? values : null
 }
 
-const sideBySideSplitRe = /(\.\s*\d{2})\s+(?=(?:PAYE(?:\s+Income)?(?:\s+Tax)?|Income\s+Tax|Tax\s+Deducted|Employee(?:'s)?\s+(?:NI|NIC|National\s+Insurance|Pension(?:\s+Contributions?)?)|Employer(?:'s)?\s+Pension(?:\s+Contributions?)?|National\s+Insurance|NI\s+Contributions?|Workplace\s+Pension|Pension\s+Contributions?|Student\s+Loan(?:\s+Plan\s*\d+)?|Total\s+(?:Gross|Net)\s+Pay|Net\s+Pay|Total)(?!\s+(?:Y\.?T\.?D\.?|to\s+date|year[\s-]+to[\s-]+date))\s*:?\s*(?:GBP|£|-|\d))/gi
+const sideBySideSplitRe = /(\.\s*\d{2})\s+(?=(?:PAYE(?:\s+Income)?(?:\s+Tax)?|Income\s+Tax|Tax\s+Deducted|Employee(?:'s)?\s+(?:NI|NIC|National\s+Insurance|Pension(?:\s+Contributions?)?)|Employer(?:'s)?\s+Pension(?:\s+Contributions?)?|National\s+Insurance|NI\s+Contributions?|Workplace\s+Pension|Pension\s+Contributions?|Student\s+Loan(?:\s+Plan\s*\d+)?|Total)(?!\s+(?:Gross|Net|Y\.?T\.?D\.?|to\s+date|year[\s-]+to[\s-]+date))\s*:?\s*(?:GBP|£|-|\d))/gi
+const ytdHeadingRe = /^(?:(?:your|tax|this)\s+)?(?:(?:totals?|figures|summary)\s+)?(?:(?:tax\s+)?year[\s-]+to[\s-]+date|Y\.?T\.?D\.?|cumulative|totals?\s+to\s+date|figures\s+to\s+date|so\s+far\s+this\s+tax\s+year)(?:\s+(?:totals?|figures|summary))?\s*(?:\.{2,}|:)?$/i
+
+export function readPeriodTaxablePay(text: string, net?: number): number | undefined {
+  const source = text.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-')
+  const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
+  const rawLines = source.split(/\r?\n/).flatMap(l => l.replace(sideBySideSplitRe, '$1\n').split('\n'))
+  let ytdSection = false
+  const explicit = new Set<number>()
+  const totals: number[] = []
+  for (let i = 0; i < rawLines.length; i++) {
+    let line = rawLines[i].trim()
+    if (/^(?:current period|this period|payments|earnings|deductions)\s*:?$/i.test(line)) { ytdSection = false; continue }
+    if (ytdHeadingRe.test(line)) { ytdSection = true; continue }
+    if (ytdSection) continue
+    const ytd = line.search(cumulative)
+    if (ytd >= 0) line = line.slice(0, ytd).trim()
+    const taxMatch = line.match(/^(?:taxable\s+(?:pay|gross|earnings)|gross\s+(?:for\s+tax|taxable))(?:\s+this\s+period)?\s*[:=]?\s*/i)
+    if (taxMatch) {
+      let val = line.slice(taxMatch[0].length).trim()
+      if (!val && ytd < 0 && !cumulative.test(rawLines[i + 1] ?? '')) val = rawLines[i + 1]?.trim() ?? ''
+      const m = val.match(money)
+      if (m && !val.slice(m[0].length).trim()) {
+        const n = Number(m[1] + m[2].replace(/[,\s]/g, ''))
+        if (Number.isFinite(n) && n >= 0) explicit.add(Math.round(n * 100) / 100)
+      }
+      continue
+    }
+    if (signedDeductions) {
+      const totMatch = line.match(/^total\s*[:=]?\s*/i)
+      if (totMatch) {
+        const val = line.slice(totMatch[0].length).trim()
+        const m = val.match(money)
+        if (m && !val.slice(m[0].length).trim()) {
+          const n = Number(m[1] + m[2].replace(/[,\s]/g, ''))
+          if (Number.isFinite(n) && n >= 0) totals.push(Math.round(n * 100) / 100)
+        }
+      }
+    }
+  }
+  if (explicit.size === 1) return Array.from(explicit)[0]
+  if (signedDeductions && net != null && totals.length >= 2) {
+    for (const left of totals) {
+      if (left >= net && totals.some(right => right !== left && Math.abs((left - right) - net) < 0.05)) {
+        return left
+      }
+    }
+  }
+  return undefined
+}
 
 export function readPayLines(text: string): Payslip {
   const amounts: Payslip['amounts'] = {}
@@ -100,7 +149,7 @@ export function readPayLines(text: string): Payslip {
       ytdSection = false
       continue
     }
-    if (/^(?:(?:totals?|figures)\s+)?(?:year[\s-]+to[\s-]+date|YTD|cumulative)(?:\s+(?:totals?|figures))?\s*:?$/i.test(line)) {
+    if (ytdHeadingRe.test(line)) {
       ytdSection = true
       continue
     }
@@ -116,12 +165,18 @@ export function readPayLines(text: string): Payslip {
     }
     // An inline cumulative figure must never be mistaken for this period's pay.
     const ytd = line.search(cumulative)
-    if (ytd >= 0) line = line.slice(0, ytd).trim()
+    const hadInlineYtd = ytd >= 0
+    if (hadInlineYtd) line = line.slice(0, ytd).trim()
     for (const key of fieldKeys) {
       const label = line.match(aliases[key])?.[0]
       if (!label) continue
       let value = line.slice(label.length).trim().replace(/^[:=]\s*/, '')
-      if (!value) value = lines[index + 1]?.trim() ?? ''
+      if (!value) {
+        if (hadInlineYtd) break
+        const nextLine = lines[index + 1]?.trim() ?? ''
+        if (cumulative.test(nextLine)) break
+        value = nextLine
+      }
       const match = value.match(money)
       if (!match) continue
       const tail = value.slice(match[0].length).trim()

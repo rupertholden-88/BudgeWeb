@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { localModel } from '@/lib/localPayslip'
 import { fieldKeys, payFields, validMonth, type Payslip } from '@/lib/payslip'
+import { periodTaxablePay } from '@/lib/payslipHistory'
 import { readPayslipImport } from '@/lib/readPayslipImport'
 
 type Row = { file: File; slip: Payslip; included: boolean; text: string; error?: string; index: number }
@@ -125,22 +126,34 @@ export default function PayslipBatch({ files, history, income, currentAmount, on
     {!selected.length && (
       <p className="text-label text-muted m-0" role="status">
         {savedSkippedCount === rows.length && rows.length > 0
-          ? 'Every month in this selection is already saved. Expand any row and tick Include if you want to replace its figures.'
+          ? 'Every month in this selection is already saved. Use the button below or expand a row if you want to replace saved figures.'
           : 'No payslips are ready to save yet. Expand a row below to fill in missing details or retry with OCR.'}
       </p>
     )}
-    <p className="text-label text-muted m-0">Check the month, take-home pay and any bonuses before saving. Months already recorded are left unticked unless you choose to replace them.</p>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-label text-muted m-0">Check the month, take-home pay and any bonuses before saving.</p>
+      {savedSkippedCount > 0 && (
+        <button
+          type="button"
+          className="min-h-[38px] px-3 rounded-xl bg-fill text-caption font-semibold cursor-pointer"
+          onClick={() => setRows(cur => cur.map(r => !r.error && alreadySaved.has(r.slip.month) ? { ...r, included: true } : r))}
+        >
+          Include {savedSkippedCount} already-saved {savedSkippedCount === 1 ? 'month' : 'months'}
+        </button>
+      )}
+    </div>
     {rows.map(row => {
       const duplicate = row.included && (counts.get(row.slip.month) ?? 0) > 1
       const saved = Boolean(row.slip.month && alreadySaved.has(row.slip.month))
       const needsReview = !ready(row)
+      const taxable = periodTaxablePay(row.slip)
       const statusText = !row.included
         ? (saved ? 'Already saved · unticked (expand to replace)' : row.error ? 'Skipped · could not read PDF' : 'Excluded')
         : duplicate
           ? 'Duplicate month in batch · untick one or change month'
           : needsReview
             ? 'Needs review · enter month or take-home pay'
-            : `${saved ? 'Replaces saved month · ' : ''}Take-home ${amount(row.slip.amounts.net)}${row.slip.amounts.bonus != null ? ` · Bonus ${amount(row.slip.amounts.bonus)}` : ''}${row.slip.amounts.gross != null ? ` · Gross ${amount(row.slip.amounts.gross)}` : ''}`
+            : `${saved ? 'Replaces saved month · ' : ''}Take-home ${amount(row.slip.amounts.net)}${taxable != null ? ` · Taxable ${amount(taxable)}` : ''}${row.slip.amounts.gross != null ? ` · Gross ${amount(row.slip.amounts.gross)}` : ''}${row.slip.amounts.bonus != null ? ` · Bonus ${amount(row.slip.amounts.bonus)}` : ''}`
       return <details key={row.index} open={autoExpandAttention && row.included && (needsReview || duplicate)} className="border border-line rounded-xl p-3">
         <summary className="cursor-pointer">
           <span className="font-semibold num">{row.slip.month || 'Month needs review'}</span>

@@ -1,4 +1,6 @@
 import type { BudgetData, Owner } from './models'
+import { previousBonuses, type IncomePlan } from './childcareIncome'
+import { ukTaxYear } from './advisor'
 import { validMonth, type Payslip } from './payslip'
 
 export type PersonOwner = Exclude<Owner, 'JOINT'>
@@ -38,6 +40,144 @@ function trailingWindowStart(latestMonth: string, span = 12): string {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Period taxable pay for one payslip:
+ * 1. Explicit printed period taxable pay (`slip.taxablePay`, including narrative left-column Total).
+ * 2. Printed `gross`, deducting `pension` unless `net + tax + ni + studentLoan + pension ≈ gross` (relief-at-source).
+ * 3. `net + tax + ni + studentLoan` when tax or NI is recorded (reconstructs post-sacrifice taxable pay even on slips saved without `gross`).
+ * 4. `basic + bonus + overtime - pension` when only earnings lines are recorded.
+ */
+export function periodTaxablePay(slip: Payslip): number | null {
+  if (slip.taxablePay != null && Number.isFinite(slip.taxablePay) && slip.taxablePay >= 0) {
+    return round2(slip.taxablePay)
+  }
+  const { net, gross, basic, bonus, overtime, tax, ni, pension, studentLoan } = slip.amounts
+  const deductionsFromTaxable = (tax ?? 0) + (ni ?? 0) + (studentLoan ?? 0)
+  if (gross != null && Number.isFinite(gross)) {
+    if (net != null && pension != null && Math.abs(gross - (net + deductionsFromTaxable + pension)) <= 1) {
+      return round2(gross)
+    }
+    return round2(Math.max(0, gross - (pension ?? 0)))
+  }
+  if (net != null && Number.isFinite(net) && (tax != null || ni != null)) {
+    return round2(Math.max(0, net + deductionsFromTaxable))
+  }
+  if (basic != null && Number.isFinite(basic)) {
+    return round2(Math.max(0, basic + (bonus ?? 0) + (overtime ?? 0) - (pension ?? 0)))
+  }
+  return null
+}
+
+function monthRange(fromYm: string, toYm: string): string[] {
+  const [fy, fm] = fromYm.split('-').map(Number)
+  const [ty, tm] = toYm.split('-').map(Number)
+  const out: string[] = []
+  let cur = fy * 12 + (fm - 1)
+  const end = ty * 12 + (tm - 1)
+  while (cur <= end && out.length <= 24) {
+    out.push(`${Math.floor(cur / 12)}-${String((cur % 12) + 1).padStart(2, '0')}`)
+    cur += 1
+  }
+  return out
+}
+
+export interface DerivedTaxYearPlan {
+  plan: IncomePlan
+  slipCount: number
+  fromMonth: string
+  toMonth: string
+  source: 'printed-ytd' | 'summed-slips'
+  missingMonths: string[]
+  includesUnconfirmedApril: boolean
+}
+
+/**
+ * Builds Tax-year income tracker defaults from confirmed monthly payslips in `taxYear` (6 April to 5 April).
+ */
+export function deriveTaxYearPlan(slips: Payslip[] | undefined, taxYear: number): DerivedTaxYearPlan | null {
+  const ordered = sortedPayslips(slips)
+  if (!ordered.length) return null
+
+  const startApr = `${taxYear}-04`
+  const endMar = `${taxYear + 1}-03`
+  const endApr = `${taxYear + 1}-04`
+
+  let includesUnconfirmedApril = false
+  const inYear = ordered.filter(s => {
+    if (s.payDate) {
+      const d = new Date(s.payDate + 'T12:00:00Z')
+      if (Number.isFinite(+d)) return ukTaxYear(d) === taxYear
+    }
+    if (s.month >= `${taxYear}-05` && s.month <= endMar) return true
+    if (s.month === startApr) {
+      // Monthly April payslips without an exact date are treated as Tax Month 1 (paid 6–30 April), flagged explicitly.
+      includesUnconfirmedApril = true
+      return true
+    }
+    if (s.month === endApr) return false
+    return false
+  })
+
+  if (!inYear.length) return null
+  const latest = inYear[inYear.length - 1]
+  const expectedMonths = monthRange(startApr, latest.month > endMar ? endMar : latest.month)
+  const presentSet = new Set(inYear.map(s => s.month))
+  const missingMonths = expectedMonths.filter(m => !presentSet.has(m))
+
+  // Prefer an explicit cumulative YTD taxable figure printed on the latest slip; otherwise sum confirmed monthly taxable pay.
+  let taxableYtdNum: number | null = null
+  let source: 'printed-ytd' | 'summed-slips' = 'summed-slips'
+  if (latest.taxableYtd != null && Number.isFinite(latest.taxableYtd) && latest.taxableYtd >= 0) {
+    taxableYtdNum = round2(latest.taxableYtd)
+    source = 'printed-ytd'
+  } else {
+    const monthlyTaxables = inYear.map(periodTaxablePay)
+    if (monthlyTaxables.some(v => v != null)) {
+      taxableYtdNum = round2(monthlyTaxables.reduce<number>((sum, v) => sum + (v ?? 0), 0))
+    }
+  }
+  if (taxableYtdNum == null) return null
+
+  // Remaining monthly paydays after latest.month through March (endMar).
+  const [ly, lm] = latest.month.split('-').map(Number)
+  const [ey, em] = endMar.split('-').map(Number)
+  const remainingCount = Math.max(0, (ey * 12 + em) - (ly * 12 + lm))
+
+  // Regular monthly taxable pay: latest slip's taxable pay excluding one-off bonus and overtime in that month.
+  const latestTaxable = periodTaxablePay(latest)
+  const latestIrregular = (latest.amounts.bonus ?? 0) + (latest.amounts.overtime ?? 0)
+  let regularNum = latestTaxable != null ? round2(Math.max(0, latestTaxable - latestIrregular)) : null
+  if ((regularNum == null || regularNum === 0) && inYear.length > 1) {
+    for (let i = inYear.length - 2; i >= 0; i--) {
+      const t = periodTaxablePay(inYear[i])
+      const irr = (inYear[i].amounts.bonus ?? 0) + (inYear[i].amounts.overtime ?? 0)
+      if (t != null && t - irr > 0) { regularNum = round2(t - irr); break }
+    }
+  }
+
+  const payThrough = latest.payDate ?? latest.month
+  const priorBonuses = previousBonuses(taxYear, payThrough, ordered)
+  const priorBonusTotal = priorBonuses.reduce((sum, b) => sum + b.pence, 0) / 100
+
+  const plan: IncomePlan = {
+    taxableYtd: taxableYtdNum.toFixed(2),
+    ...(regularNum != null && { regularPay: regularNum.toFixed(2) }),
+    remainingPays: String(remainingCount),
+    ...(priorBonusTotal > 0 && { bonus: priorBonusTotal.toFixed(2) }),
+    ...(latest.payDate && { payDate: latest.payDate }),
+  }
+
+  return {
+    plan,
+    slipCount: inYear.length,
+    fromMonth: inYear[0].month,
+    toMonth: latest.month,
+    source,
+    missingMonths,
+    includesUnconfirmedApril,
+  }
+}
 
 export function sortedPayslips(slips: Payslip[] | undefined): Payslip[] {
   if (!Array.isArray(slips) || slips.length === 0) return []

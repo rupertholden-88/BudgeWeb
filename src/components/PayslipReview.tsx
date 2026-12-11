@@ -5,9 +5,9 @@ import { FolderOpen, FileUp, Trash2 } from 'lucide-react'
 import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip } from '@/lib/payslip'
 import PayslipBatch from './PayslipBatch'
 import { payslipPayMonth } from '@/lib/childcareIncome'
-import { readPayslipImport } from '@/lib/readPayslipImport'
+import { enrichPayslipTaxMeta, readPayslipImport } from '@/lib/readPayslipImport'
 import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
-import { summarizePayslips } from '@/lib/payslipHistory'
+import { periodTaxablePay, summarizePayslips } from '@/lib/payslipHistory'
 
 type Props = {
   history: Payslip[]
@@ -174,12 +174,12 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
     if (model && source.trim()) {
       try {
         const slip = await readWithLocalAI(model, source)
-        return { ...slip, month: payMonth || slip.month, amounts: { ...slip.amounts, ...matched.amounts } }
+        return enrichPayslipTaxMeta(source, { ...slip, month: payMonth || slip.month, amounts: { ...slip.amounts, ...matched.amounts } })
       } catch {
         setMessage('On-device AI could not read the text. Check the locally matched figures below.')
       }
     }
-    return { ...matched, month: payMonth }
+    return enrichPayslipTaxMeta(source, { ...matched, month: payMonth })
   }
 
   async function reviewPdf(file: File) {
@@ -351,35 +351,45 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
           </div>
         </dl>
 
-        <div className="overflow-x-auto max-h-60 overflow-y-auto rounded-xl bg-panel border border-line">
-          <table className="w-full text-label num border-collapse">
-            <thead>
-              <tr className="text-muted text-left border-b border-line">
-                <th className="py-2 px-3 font-medium">Month</th>
-                <th className="py-2 px-2 text-right font-medium">Take-home</th>
-                <th className="py-2 px-2 text-right font-medium">Gross</th>
-                <th className="py-2 px-3 text-right font-medium">Bonus</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordered.map(s => {
-                const isSelected = shown?.month === s.month
-                return (
-                  <tr
-                    key={s.month}
-                    onClick={() => select(s.month)}
-                    className={`border-t border-line cursor-pointer ${isSelected ? 'bg-fill font-semibold' : 'hover:bg-fill/50'}`}
-                  >
-                    <td className="py-2 px-3">{fmtMonthLabel(s.month)}</td>
-                    <td className="py-2 px-2 text-right">{gbp(s.amounts.net)}</td>
-                    <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.gross ?? s.amounts.basic)}</td>
-                    <td className="py-2 px-3 text-right text-muted">{s.amounts.bonus ? gbp(s.amounts.bonus) : '—'}</td>
+        {(() => {
+          const hasGross = ordered.some(s => s.amounts.gross != null)
+          const hasBasic = ordered.some(s => s.amounts.basic != null)
+          return (
+            <div className="overflow-x-auto max-h-60 overflow-y-auto rounded-xl bg-panel border border-line">
+              <table className="w-full text-label num border-collapse">
+                <thead>
+                  <tr className="text-muted text-left border-b border-line">
+                    <th className="py-2 px-3 font-medium">Month</th>
+                    <th className="py-2 px-2 text-right font-medium">Take-home</th>
+                    <th className="py-2 px-2 text-right font-medium">Taxable</th>
+                    {hasGross && <th className="py-2 px-2 text-right font-medium">Gross</th>}
+                    {!hasGross && hasBasic && <th className="py-2 px-2 text-right font-medium">Basic</th>}
+                    <th className="py-2 px-3 text-right font-medium">Bonus</th>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {ordered.map(s => {
+                    const isSelected = shown?.month === s.month
+                    return (
+                      <tr
+                        key={s.month}
+                        onClick={() => select(s.month)}
+                        className={`border-t border-line cursor-pointer ${isSelected ? 'bg-fill font-semibold' : 'hover:bg-fill/50'}`}
+                      >
+                        <td className="py-2 px-3">{fmtMonthLabel(s.month)}</td>
+                        <td className="py-2 px-2 text-right">{gbp(s.amounts.net)}</td>
+                        <td className="py-2 px-2 text-right text-muted">{gbp(periodTaxablePay(s))}</td>
+                        {hasGross && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.gross)}</td>}
+                        {!hasGross && hasBasic && <td className="py-2 px-2 text-right text-muted">{gbp(s.amounts.basic)}</td>}
+                        <td className="py-2 px-3 text-right text-muted">{s.amounts.bonus ? gbp(s.amounts.bonus) : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        })()}
       </div>
     )}
 

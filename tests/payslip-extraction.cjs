@@ -91,3 +91,46 @@ test('summarizes multi-month payslip history and household timeline', () => {
   assert.equal(timeline[2].totalNet, 3100)
   assert.equal(timeline[2].totalBonus, 800)
 })
+
+test('prevents YTD gross leaks across lines or columns and populates tax-year income plan from monthly slips', () => {
+  const { readPeriodTaxablePay } = load('localPayslip')
+  const { deriveTaxYearPlan, periodTaxablePay } = load('payslipHistory')
+  const { projectIncome } = load('childcareIncome')
+
+  // Inline YTD label with no period figure must never steal the next line's amount as Gross pay
+  const ytdNextLine = 'Gross Pay YTD £64,000.00\n£5,400.00\nNet Pay £3,200.00\n'
+  assert.deepEqual(readPayLines(ytdNextLine).amounts, { net: 3200 })
+
+  // Side-by-side Period | YTD summary where YTD column repeats Total Gross Pay
+  const sideYtd = 'Basic Salary £4,000.00   Total Gross Pay £48,000.00\nNet Pay £2,900.00\n'
+  assert.equal(readPayLines(sideYtd).amounts.gross, undefined)
+
+  // Narrative payslip period taxable pay from left-column Total (and fallback from net + tax + ni)
+  const narrative = [
+    'Your take home pay is £2,150 .00 for 28 October 2026',
+    'This is what your pay is made up of... This has been paid out for you...',
+    'Salary £3,000 .00 PAYE Tax -£525 .00',
+    'Bonus £200.00 National Insurance -£250.00',
+    'Pension Contribution -£275.00 Total £775.00',
+    'Total £2,925.00',
+    'This means your net pay is £2,150.00',
+  ].join('\n')
+  assert.equal(readPeriodTaxablePay(narrative, 2150), 2925)
+  assert.equal(periodTaxablePay({ month: '2026-10', amounts: { net: 2150, basic: 3000, bonus: 200, tax: 525, ni: 250, pension: 275 } }), 2925)
+
+  // Deriving a 2026/27 tax-year forecast from already-saved monthly payslips + prior-year March bonus
+  const folderSlips = [
+    { month: '2026-03', amounts: { net: 6200, basic: 4000, bonus: 5000, tax: 2100, ni: 300, pension: 400 } },
+    { month: '2026-04', payDate: '2026-04-28', amounts: { net: 2800, basic: 4000, tax: 620, ni: 180, pension: 400 } },
+    { month: '2026-05', payDate: '2026-05-28', amounts: { net: 2800, basic: 4000, tax: 620, ni: 180, pension: 400 } },
+    { month: '2026-06', payDate: '2026-06-26', amounts: { net: 2800, basic: 4000, tax: 620, ni: 180, pension: 400 } },
+  ]
+  const derived = deriveTaxYearPlan(folderSlips, 2026)
+  assert.equal(derived.slipCount, 3)
+  assert.equal(derived.plan.taxableYtd, '10800.00') // 3 * (2800 + 620 + 180) = 10,800
+  assert.equal(derived.plan.regularPay, '3600.00')
+  assert.equal(derived.plan.remainingPays, '9') // Jul..Mar
+  assert.equal(derived.plan.bonus, '5000.00') // from 2026-03
+  assert.deepEqual(derived.missingMonths, [])
+  assert.equal(projectIncome(derived.plan).adjusted, 4_820_000) // £48,200.00 in pence
+})

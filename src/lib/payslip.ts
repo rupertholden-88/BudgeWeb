@@ -5,7 +5,16 @@ export const payFields = {
 } as const
 export type PayField = keyof typeof payFields
 export const fieldKeys = Object.keys(payFields) as PayField[]
-export type Payslip = { month: string; amounts: Partial<Record<PayField, number>> }
+export type Payslip = {
+  month: string
+  /** Exact YYYY-MM-DD pay date when printed on the payslip. */
+  payDate?: string
+  /** Taxable pay for this pay period when printed or derived from the payslip totals. */
+  taxablePay?: number
+  /** Cumulative taxable employment pay to date when printed on the payslip. */
+  taxableYtd?: number
+  amounts: Partial<Record<PayField, number>>
+}
 export const validMonth = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s)
 export function previousMonth(month: string) {
   const [y, m] = month.split('-').map(Number)
