@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
-import { incomeFields, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
+import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 
@@ -24,7 +24,7 @@ const money = (pence: number) => (pence / 100).toLocaleString('en-GB', { style: 
 const input = 'block w-full min-h-[44px] rounded-lg bg-fill px-3 py-2 mt-1'
 const button = 'min-h-[44px] rounded-xl bg-fill px-3 py-2 font-semibold disabled:opacity-50'
 
-export default function ChildcareTracker({ data, owner, onUpdate }: { data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
+export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
   const currentYear = ukTaxYear()
   const [year, setYear] = useState(currentYear)
   const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
@@ -36,16 +36,15 @@ export default function ChildcareTracker({ data, owner, onUpdate }: { data: Budg
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
   return <details className="panel mb-4 px-4 py-2">
     <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
-      Childcare income tracker
-      {projection && <span className="block text-label text-muted font-normal">{name} · {money(Math.abs(projection.headroom))} {projection.headroom < 0 ? 'over the limit' : projection.headroom === 0 ? 'headroom at the limit' : 'below the limit'}</span>}
+      Tax-year income tracker
+      {projection && <span className="block text-label text-muted font-normal">{name} · {money(projection.adjusted)} projected adjusted net income</span>}
     </summary>
-    <p className="text-label text-muted">Estimate your adjusted net income against England’s £100,000 limit for working-parent funded childcare hours. The test applies to each parent individually.</p>
+    <p className="text-label text-muted">Forecast your adjusted net income for the UK tax year and see what it means for your Personal Allowance, Child Benefit and funded childcare.</p>
     <label className="block my-3">Tax year<select className={input + ' sm:max-w-xs'} value={year} onChange={e => setYear(Number(e.target.value))}>
       {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
     </select></label>
     <p className="text-label text-muted">6 April {year} to 5 April {year + 1}</p>
     <TrackerForm key={owner + ':' + year} year={year} plan={plan} bonusHistory={bonusHistory} update={patch => onUpdate(owner, year, patch)} />
-    <p className="text-caption text-muted">Exactly £100,000 meets the upper-income test. Other eligibility conditions also apply.</p>
     <p className="text-label flex flex-wrap gap-3 py-2">
       <a className="underline" href="https://www.gov.uk/guidance/adjusted-net-income">HMRC income calculation</a>
       <a className="underline" href="https://www.gov.uk/free-childcare-if-working/check-youre-eligible">Childcare eligibility</a>
@@ -84,30 +83,49 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
   const older = !!(plan.payDate && draft?.date && draft.date < plan.payDate)
   const validImport = draft && dateYear === year && !older && toPence(draft.amount) != null
   return <>
-    {projection ? <div className="bg-fill rounded-xl p-3 my-3" aria-live="polite">
+    {projection && effects ? <div aria-live="polite" className="my-3 space-y-3">
+      <div className="bg-fill rounded-xl p-3">
       <p className="text-label my-0">Projected adjusted net income</p>
       <p className="text-[26px] font-semibold num my-1">{money(projection.adjusted)}</p>
-      <p className="font-semibold my-1">{projection.headroom === 0 ? 'At the £100,000 limit' : money(Math.abs(projection.headroom)) + (projection.headroom > 0 ? ' below the limit' : ' over the limit')}</p>
-      {projection.bonusTakesOver && <p className="text-label font-semibold text-neg my-1">Your expected bonus takes you over the childcare limit.</p>}
+      {projection.bonusTakesOver && <p className="text-label font-semibold text-neg my-1">Your expected bonus takes projected income over £100,000, where the Personal Allowance taper starts and the funded childcare income test is exceeded.</p>}
       {projection.headroomBeforeBonus >= 0
         ? <p className="text-label my-1">Bonus room before reaching £100,000: {money(Math.floor(projection.headroomBeforeBonus))}.</p>
         : <p className="text-label my-1">Your projection is already over £100,000 before expected bonuses.</p>}
       {projection.nursery > 0 && <p className="text-caption my-1">Projected pay includes {money(projection.nursery)} less taxable earnings from the new workplace nursery sacrifice.</p>}
       <p className="text-caption my-1">Projected taxable income {money(projection.income)} less relief {money(projection.relief)}.</p>
+      </div>
+      <dl className="grid gap-2 sm:grid-cols-3 my-0">
+        <div className="rounded-xl border border-line p-3">
+          <dt className="text-label font-semibold">Personal Allowance</dt>
+          <dd className="m-0 my-1 text-[19px] font-semibold num">{money(effects.allowanceRemaining)} left</dd>
+          <dd className="m-0 text-caption text-muted">{effects.allowanceReduction > 0
+            ? money(effects.allowanceReduction) + ' reduction from the standard allowance.'
+            : projection.adjusted === incomeLimit ? 'Full standard allowance. The taper starts above £100,000.' : 'Full standard allowance.'}</dd>
+        </div>
+        <div className="rounded-xl border border-line p-3">
+          <dt className="text-label font-semibold">Child Benefit charge</dt>
+          <dd className="m-0 my-1 text-[19px] font-semibold num">{effects.childBenefitChargePercent}%</dd>
+          <dd className="m-0 text-caption text-muted">{effects.childBenefitChargePercent > 0 ? 'Share of Child Benefit repayable if you are liable.' : 'No charge at this income.'}</dd>
+        </div>
+        <div className="rounded-xl border border-line p-3">
+          <dt className="text-label font-semibold">Funded childcare in England</dt>
+          <dd className="m-0 my-1 text-[19px] font-semibold num">{projection.headroom === 0
+            ? 'At the £100,000 limit'
+            : money(Math.abs(projection.headroom)) + (effects.childcareOverLimit ? ' over' : ' below')}</dd>
+          <dd className="m-0 text-caption text-muted">£100,000 income test for each parent. Other eligibility rules also apply.</dd>
+        </div>
+      </dl>
     </div> : <p className="text-label text-muted">Enter taxable pay to date and your remaining paydays to see a projection.</p>}
     {!projection && completePayInputs && <p role="status" className="text-label text-neg">Check the amounts and remaining paydays. New nursery sacrifice must fit within the salary and other pay still expected before bonuses.</p>}
     <details className="my-3 border-y border-line py-2">
       <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">What changes at each income threshold?</summary>
       <dl className="text-label space-y-2">
         <div><dt className="font-semibold">Over £60,000 · Child Benefit charge</dt>
-          <dd className="m-0">Where the charge applies, the higher-income partner repays 1% of Child Benefit per £200 over £60,000. At £80,000, the charge reaches 100%.</dd>
-          {effects && <dd className="m-0">At this estimate, the rate would be {effects.childBenefitChargePercent}% if you are the person liable.</dd>}</div>
+          <dd className="m-0">Where the charge applies, the higher-income partner repays 1% of Child Benefit per £200 over £60,000. At £80,000, the charge reaches 100%.</dd></div>
         <div><dt className="font-semibold">Over £100,000 · Working-parent funded childcare hours</dt>
-          <dd className="m-0">If either parent’s expected adjusted net income exceeds £100,000, the household fails this income test in England. Exactly £100,000 passes this test.</dd>
-          {effects && <dd className="m-0 font-semibold">{effects.childcareOverLimit ? 'This estimate exceeds the childcare limit.' : 'This estimate is within the childcare limit.'}</dd>}</div>
+          <dd className="m-0">If either parent’s expected adjusted net income exceeds £100,000, the household fails this income test in England. Exactly £100,000 passes this test.</dd></div>
         <div><dt className="font-semibold">Over £100,000 · Personal Allowance taper</dt>
-          <dd className="m-0">The standard Personal Allowance falls by £1 for every £2 over £100,000. It reaches zero at £125,140.</dd>
-          {effects && <dd className="m-0">Estimated reduction in the standard allowance: {money(effects.allowanceReduction)}.</dd>}</div>
+          <dd className="m-0">The standard Personal Allowance falls by £1 for every £2 over £100,000. It reaches zero at £125,140.</dd></div>
       </dl>
       <p className="text-label"><a className="underline" href="https://www.gov.uk/child-benefit-tax-charge">Child Benefit charge</a> · <a className="underline" href="https://www.gov.uk/income-tax-rates">Personal Allowance and Income Tax bands</a></p>
     </details>
