@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import PayslipReview from './PayslipReview'
 import { createPortal } from 'react-dom'
 import {
   itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
@@ -432,6 +433,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
         />
         <span className="suffix">{item.paymentMonths ? "per payment" : "a month"}</span>
       </label>
+      {cat.type === 'INCOME' && cat.owner !== 'JOINT' && <PayslipReview key={item.id + (budget.user?.uid ?? '')} history={item.payslips ?? []} income={item.label} onSave={(slip, apply) => budget.savePayslip(cat.key, item.id, slip, apply)} />}
       {focus === 'amount' && <AutoFocus selector='input[aria-label^="Amount per "]' />}
 
       {isExpense && (
