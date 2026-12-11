@@ -46,3 +46,48 @@ test('allows labelled dates in a line of document fields without guessing the ye
   assert.equal(payslipPayMonth('Pay date: 26 / 11 / 2026  Employee number 321'), '2026-11')
   assert.equal(payslipPayMonth('Your take-home pay is £1,800.00 for 31 February 2026'), '')
 })
+
+test('extracts tabular header-then-value pay dates, Sept dates, and horizontal summary bars', () => {
+  const tabular = [
+    'Employee No   Pay Date   Tax Period   Tax Code',
+    '1042   28-Sept-2026   06   1257L',
+    'Basic Salary £4,000.00   PAYE Tax £580.00',
+    'Annual Bonus £500.00   Employee NI £240.00',
+    'Workplace Pension £200.00   Employer Pension £160.00',
+    'Total Gross Pay   Taxable Pay   Total Deductions   Net Pay',
+    '£4,500.00   £4,300.00   £1,020.00   £3,480.00',
+  ].join('\n')
+  assert.equal(payslipPayMonth(tabular), '2026-09')
+  assert.deepEqual(readPayLines(tabular).amounts, {
+    basic: 4000, tax: 580, bonus: 500, ni: 240, pension: 200, employerPension: 160, gross: 4500, net: 3480,
+  })
+  assert.equal(payslipPayMonth('Period ending: 30/11/2025'), '2025-11')
+  assert.equal(payslipPayMonth('Pay period: 2025-10'), '2025-10')
+})
+
+test('summarizes multi-month payslip history and household timeline', () => {
+  const { summarizePayslips, householdPayslipTimeline } = load('payslipHistory')
+  const { defaultBudgetData } = load('models')
+  const slips = [
+    { month: '2025-12', amounts: { net: 3100, gross: 4500, bonus: 800, pension: 200, employerPension: 150 } },
+    { month: '2025-10', amounts: { net: 2600, gross: 3700, pension: 185, employerPension: 140 } },
+    { month: '2025-11', amounts: { net: 2600, gross: 3700, pension: 185, employerPension: 140 } },
+  ]
+  const summary = summarizePayslips(slips)
+  assert.equal(summary.count, 3)
+  assert.equal(summary.fromMonth, '2025-10')
+  assert.equal(summary.toMonth, '2025-12')
+  assert.equal(summary.latestNet, 3100)
+  assert.equal(summary.averageNet, 2766.67)
+  assert.equal(summary.totalBonuses, 800)
+  assert.equal(summary.bonusMonths, 1)
+  assert.deepEqual(summary.grossLast12Months, { total: 11900, months: 3 })
+
+  const budget = defaultBudgetData()
+  budget.categories[0].items[0].payslips = slips
+  const timeline = householdPayslipTimeline(budget)
+  assert.equal(timeline.length, 3)
+  assert.equal(timeline[0].month, '2025-10')
+  assert.equal(timeline[2].totalNet, 3100)
+  assert.equal(timeline[2].totalBonus, 800)
+})

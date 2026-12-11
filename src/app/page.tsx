@@ -287,7 +287,7 @@ export default function HomePage() {
           <div key={screen} className="h-full mx-auto w-full max-w-[640px] lg:max-w-[1080px] lg:pt-6 screen-enter">
             {screen === 'budget'   && <BudgetScreen   budget={budget} tab={activeTab} onTabChange={setTab} onNavigateToDebts={() => { setFocusBorrowing(true); setScreen('wealth') }} onOpenInsurance={id => openInsurance('budget', id)} onOpenRenewals={() => setScreen('renewals')} onToast={showToast} />}
             {screen === 'charts'   && <ChartsScreen   budget={budget} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
-            {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
+            {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onSavePayslip={budget.savePayslip} onSavePayslipBatch={budget.savePayslipBatch} onDeletePayslip={budget.deletePayslip} onUpdateItemAmount={budget.updateItemAmount} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
               setFocusWealthSection(section)
               setScreen('wealth')
             }} />}

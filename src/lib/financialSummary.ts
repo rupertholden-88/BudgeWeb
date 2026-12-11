@@ -1,4 +1,5 @@
 import { BudgetData, Totals, Owner, daysUntil, upcomingRenewals, householdCostSplit, ageInYears, ageInMonths, propertySummaries, netWorth, debtPayoff, isMortgage, monthlyInterest, isCapped, blendedAer } from './models'
+import { householdPayslipTimeline, ownerPayslips, summarizePayslips } from './payslipHistory'
 
 /**
  * A numbers-only snapshot of the household's finances for an AI assessment.
@@ -86,7 +87,21 @@ export interface FinancialSummary {
   interest: { earnedPerMonth: number; paidPerMonth: number; netPerMonth: number; mortgageInterestPerMonth: number }
   /** Category-level, not account-specific — e.g. "Energy", not a supplier name. */
   upcomingRenewals: { category: string; daysUntil: number; monthlyAmount: number }[]
-  history: { monthsOfData: number }
+  /** Anonymised summary of confirmed payslips per person, same person order as grossAnnualIncomePerPerson; null when none recorded for that person. */
+  payHistoryPerPerson: ({
+    monthsRecorded: number
+    fromMonth: string
+    toMonth: string
+    averageNetMonthly: number | null
+    latestNetMonthly: number | null
+    latestGrossMonthly: number | null
+    bonusesLast12Months: number
+    grossLast12Months: { total: number; months: number } | null
+    latestEmployeePensionMonthly: number | null
+    latestEmployerPensionMonthly: number | null
+    hasStudentLoan: boolean
+  } | null)[]
+  history: { monthsOfData: number; payslipMonthsRecorded: number }
 }
 
 export function buildFinancialSummary(data: BudgetData, totals: Totals): FinancialSummary {
@@ -165,6 +180,24 @@ export function buildFinancialSummary(data: BudgetData, totals: Totals): Financi
     .map(r => ({ category: r.isEnergy ? 'Energy fixed deal' : r.category, daysUntil: r.days, monthlyAmount: r.amount }))
 
   const monthsOfData = new Set((data.spendHistory || []).map(s => s.date)).size
+  const payslipMonthsRecorded = householdPayslipTimeline(data).length
+  const payHistoryPerPerson = (['NIAMH', 'RUPERT'] as const).map(owner => {
+    const s = summarizePayslips(ownerPayslips(data, owner))
+    if (!s) return null
+    return {
+      monthsRecorded: s.count,
+      fromMonth: s.fromMonth,
+      toMonth: s.toMonth,
+      averageNetMonthly: s.averageNet,
+      latestNetMonthly: s.latestNet,
+      latestGrossMonthly: s.latestGross,
+      bonusesLast12Months: s.bonusesLast12Months,
+      grossLast12Months: s.grossLast12Months,
+      latestEmployeePensionMonthly: s.latestEmployeePension,
+      latestEmployerPensionMonthly: s.latestEmployerPension,
+      hasStudentLoan: s.hasStudentLoan,
+    }
+  })
 
   const adultAges = [ageInYears(data.bornNiamh), ageInYears(data.bornRupert)].filter((a): a is number => a != null)
   const dependantAgesMonths = (data.dependants ?? [])
@@ -258,7 +291,8 @@ export function buildFinancialSummary(data: BudgetData, totals: Totals): Financi
     },
     interest: { earnedPerMonth: Math.round(earned), paidPerMonth: Math.round(paid), netPerMonth: Math.round(earned - paid), mortgageInterestPerMonth: Math.round(mortgagePaid) },
     upcomingRenewals: renewals,
-    history: { monthsOfData },
+    payHistoryPerPerson,
+    history: { monthsOfData, payslipMonthsRecorded },
   }
 }
 

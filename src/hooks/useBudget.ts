@@ -21,8 +21,29 @@ function mergeBudgets(incoming: BudgetData, current: BudgetData): BudgetData {
   ;(current.spendHistory || []).forEach(s => spendMap.set(s.date, s))
   ;(incoming.spendHistory || []).forEach(s => spendMap.set(s.date, s))
 
+  // Preserve confirmed payslips by month across matching income items
+  const currentSlipsByItem = new Map<string, NonNullable<LineItem['payslips']>>()
+  ;(current.categories || []).forEach(c => {
+    if (c.type !== 'INCOME') return
+    c.items.forEach(item => {
+      if (item.payslips?.length) currentSlipsByItem.set(item.id, item.payslips)
+    })
+  })
+  const categories = (incoming.categories || []).map(c => c.type !== 'INCOME' ? c : {
+    ...c,
+    items: c.items.map(item => {
+      const prevSlips = currentSlipsByItem.get(item.id)
+      if (!prevSlips?.length && !item.payslips?.length) return item
+      const byMonth = new Map<string, NonNullable<LineItem['payslips']>[number]>()
+      ;(prevSlips ?? []).forEach(s => byMonth.set(s.month, s))
+      ;(item.payslips ?? []).forEach(s => byMonth.set(s.month, s))
+      return { ...item, payslips: Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month)) }
+    }),
+  })
+
   return {
     ...incoming,
+    categories,
     nameNiamh:  incoming.nameNiamh  || current.nameNiamh  || '',
     nameRupert: incoming.nameRupert || current.nameRupert || '',
     nameJoint:  incoming.nameJoint  || current.nameJoint  || '',
@@ -284,19 +305,32 @@ export function useBudget() {
         if (item.id !== itemId) return item
         const history = item.payslips ?? []
         const updateIncome = apply && slip.amounts.net != null && !history.some(s => s.month > slip.month)
-        return { ...item, amount: updateIncome ? slip.amounts.net! : item.amount,
-          payslips: [...history.filter(s => s.month !== slip.month), slip] }
+        const payslips = [...history.filter(s => s.month !== slip.month), slip].sort((a, z) => a.month.localeCompare(z.month))
+        return { ...item, amount: updateIncome ? slip.amounts.net! : item.amount, payslips }
       }),
     }) }))
   }
 
-  const savePayslipBatch = (catKey: string, itemId: string, slips: import('@/lib/payslip').Payslip[]) => {
+  const savePayslipBatch = (catKey: string, itemId: string, slips: import('@/lib/payslip').Payslip[], applyLatest = false) => {
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey || c.type !== 'INCOME' ? c : {
       ...c, items: c.items.map(item => {
         if (item.id !== itemId) return item
         const history = new Map((item.payslips ?? []).map(slip => [slip.month, slip]))
-        for (const slip of slips) if (!history.has(slip.month)) history.set(slip.month, slip)
-        return { ...item, payslips: Array.from(history.values()) }
+        for (const slip of slips) history.set(slip.month, slip)
+        const payslips = Array.from(history.values()).sort((a, z) => a.month.localeCompare(z.month))
+        const latest = payslips[payslips.length - 1]
+        const updateIncome = applyLatest && latest?.amounts.net != null && Number.isFinite(latest.amounts.net)
+        return { ...item, amount: updateIncome ? latest.amounts.net! : item.amount, payslips }
+      }),
+    }) }))
+  }
+
+  const deletePayslip = (catKey: string, itemId: string, month: string) => {
+    mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey || c.type !== 'INCOME' ? c : {
+      ...c, items: c.items.map(item => {
+        if (item.id !== itemId || !item.payslips?.length) return item
+        const next = item.payslips.filter(s => s.month !== month)
+        return { ...item, payslips: next.length ? next : undefined }
       }),
     }) }))
   }
@@ -721,7 +755,7 @@ export function useBudget() {
     signIn, signOutUser, refreshFromCloud, recordIsaAmount, updateChildcarePlan,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
-    savePayslip, savePayslipBatch, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
+    savePayslip, savePayslipBatch, deletePayslip, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
     updateGrossIncome, updatePayday, addProperty, updateProperty, updatePropertyEnergy, deleteProperty,
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,

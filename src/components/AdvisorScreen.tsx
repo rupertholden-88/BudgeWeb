@@ -1,6 +1,8 @@
 'use client'
 
 import TaxYearIncomeTracker, { type UpdateChildcarePlan } from './TaxYearIncomeTracker'
+import PayslipReview from './PayslipReview'
+import type { Payslip } from '@/lib/payslip'
 import { useState } from 'react'
 import { Home, PiggyBank } from 'lucide-react'
 import { type Asset, type BudgetData, fmt, isCapped, monthKey } from '@/lib/models'
@@ -92,9 +94,14 @@ function MortgageTarget({ propertyValue, balance }: { propertyValue: number; bal
   </details>
 }
 
-export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa, onUpdateChildcare, onOpenWealth, onOpenMortgage, onOpenAnalysis }: {
+export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa, onUpdateChildcare, onSavePayslip, onSavePayslipBatch, onDeletePayslip, onUpdateItemAmount, onOpenWealth, onOpenMortgage, onOpenAnalysis }: {
   owner: 'NIAMH' | 'RUPERT'; onSelectOwner: (owner: 'NIAMH' | 'RUPERT') => void
-  data: BudgetData; onRecordIsa: RecordIsa; onUpdateChildcare: UpdateChildcarePlan; onOpenWealth: (section: WealthSection) => void; onOpenMortgage: (id: string) => void; onOpenAnalysis: () => void
+  data: BudgetData; onRecordIsa: RecordIsa; onUpdateChildcare: UpdateChildcarePlan
+  onSavePayslip?: (catKey: string, itemId: string, slip: Payslip, apply: boolean) => void
+  onSavePayslipBatch?: (catKey: string, itemId: string, slips: Payslip[], applyLatest: boolean) => void
+  onDeletePayslip?: (catKey: string, itemId: string, month: string) => void
+  onUpdateItemAmount?: (catKey: string, itemId: string, amount: number) => void
+  onOpenWealth: (section: WealthSection) => void; onOpenMortgage: (id: string) => void; onOpenAnalysis: () => void
 }) {
   const year = ukTaxYear()
   const records = data.isaRecords ?? []
@@ -105,13 +112,39 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
   const assets = Array.isArray(snapshot?.assets) ? snapshot.assets : []
   const pensions = assets.filter(a => a.type === 'PENSION')
   const mortgages = data.debts.filter(d => d.type === 'MORTGAGE' && d.currentBalance > 0)
+  const incomeEntries = data.categories
+    .filter(c => c.type === 'INCOME' && c.owner === owner)
+    .flatMap(c => c.items.map(item => ({ catKey: c.key, catLabel: c.label, item })))
+  const [selectedIncomeIdx, setSelectedIncomeIdx] = useState(0)
+  const activeIncome = incomeEntries[selectedIncomeIdx] ?? incomeEntries[0]
   return <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
     <header className="mb-5"><h1 className="text-[30px] leading-[36px] font-semibold m-0">Advisor</h1>
       <p className="text-body text-muted mt-1 mb-0">Track tax-year income and ISA allowances, and plan household finances.</p></header>
     <label className="block text-label font-medium mb-4">Whose plan?
-      <select value={owner} onChange={e => onSelectOwner(e.target.value as typeof owner)} className={`${inputClass} block mt-1.5 w-full sm:max-w-xs`}>
+      <select value={owner} onChange={e => { onSelectOwner(e.target.value as typeof owner); setSelectedIncomeIdx(0) }} className={`${inputClass} block mt-1.5 w-full sm:max-w-xs`}>
         <option value="NIAMH">{data.nameNiamh || 'Person 1'}</option><option value="RUPERT">{data.nameRupert || 'Person 2'}</option>
       </select></label>
+    {activeIncome && onSavePayslip && onSavePayslipBatch && (
+      <div className="panel mb-4 px-4 py-2">
+        {incomeEntries.length > 1 && (
+          <label className="block text-label font-medium my-2">Income entry
+            <select className={`${inputClass} block mt-1 w-full sm:max-w-xs`} value={selectedIncomeIdx} onChange={e => setSelectedIncomeIdx(Number(e.target.value))}>
+              {incomeEntries.map((entry, idx) => <option key={`${entry.catKey}:${entry.item.id}`} value={idx}>{entry.item.label} ({entry.catLabel})</option>)}
+            </select>
+          </label>
+        )}
+        <PayslipReview
+          key={`${owner}:${activeIncome.catKey}:${activeIncome.item.id}`}
+          history={activeIncome.item.payslips ?? []}
+          income={activeIncome.item.label}
+          currentAmount={activeIncome.item.amount}
+          onSave={(slip, apply) => onSavePayslip(activeIncome.catKey, activeIncome.item.id, slip, apply)}
+          onSaveBatch={(slips, applyLatest) => onSavePayslipBatch(activeIncome.catKey, activeIncome.item.id, slips, applyLatest)}
+          onDelete={onDeletePayslip ? month => onDeletePayslip(activeIncome.catKey, activeIncome.item.id, month) : undefined}
+          onApplyAmount={onUpdateItemAmount ? amount => onUpdateItemAmount(activeIncome.catKey, activeIncome.item.id, amount) : undefined}
+        />
+      </div>
+    )}
     <TaxYearIncomeTracker data={data} owner={owner} onUpdate={onUpdateChildcare} />
     <div className={`grid items-start gap-4 ${pensions.length || mortgages.length ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'max-w-[640px]'}`}>
       <div className={panel}>

@@ -36,30 +36,56 @@ export function projectIncome(plan: IncomePlan) {
 
 const calendarMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 function printedMonth(name: string) {
-  return calendarMonths.findIndex(month => month.toLowerCase() === name.toLowerCase() || month.slice(0, 3).toLowerCase() === name.toLowerCase()) + 1
+  const clean = name.replace(/\.$/, '').toLowerCase()
+  if (clean === 'sept') return 9
+  return calendarMonths.findIndex(month => month.toLowerCase() === clean || month.slice(0, 3).toLowerCase() === clean) + 1
+}
+
+const datePattern = '(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*(?:\\d{4}|\\d{2})|\\d{1,2}(?:st|nd|rd|th)?(?:\\s+|\\s*[/.-]\\s*)[A-Za-z]{3,9}\\.?(?:\\s+|\\s*[/.-]\\s*)(?:\\d{4}|\\d{2}))'
+const singleDateRe = new RegExp(datePattern + '(?!\\d)', 'gi')
+const payDateLabelRe = /\b(?:pay(?:ment)?\s+date|date\s+(?:paid|of\s+payment)|process(?:ing)?\s+date|tax\s+date)\b/i
+const otherDateLabelRe = /\b(?!pay(?:ment)?\b|process(?:ing)?\b|tax\b)[a-z]+\s+date\b/i
+
+function parsePrintedDate(raw: string): string | null {
+  const trimmed = raw.trim()
+  const isoDate = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const numeric = trimmed.match(/^(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})$/)
+  const named = trimmed.match(/^(\d{1,2})(?:st|nd|rd|th)?(?:\s+|\s*[/.\-]\s*)([A-Za-z]{3,9}\.?)(?:\s+|\s*[/.\-]\s*)(\d{4}|\d{2})$/i)
+  const day = isoDate?.[3] ?? numeric?.[1] ?? named?.[1]
+  const monthNum = named ? printedMonth(named[2]) : Number(isoDate?.[2] ?? numeric?.[2] ?? 0)
+  const year = isoDate?.[1] ?? numeric?.[3] ?? named?.[3]
+  if (!day || !monthNum || monthNum < 1 || monthNum > 12 || !year) return null
+  const iso = (year.length === 2 ? '20' + year : year) + '-' + String(monthNum).padStart(2, '0') + '-' + day.padStart(2, '0')
+  const parsed = new Date(iso + 'T12:00:00Z')
+  return Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso) ? iso : null
 }
 
 // Only propose explicit, unambiguous cumulative taxable pay and pay dates.
 function scanPayslip(text: string) {
   const candidates = new Set<string>()
   const dates = new Set<string>()
-  for (const line of text.split(/\r?\n/)) {
+  const lines = text.split(/\r?\n/)
+  const inlineDateRe = new RegExp('\\b(?:pay(?:ment)?\\s+date|date\\s+(?:paid|of\\s+payment)|process(?:ing)?\\s+date|tax\\s+date)\\s*:?\\s*(' + datePattern + ')(?!\\d)', 'i')
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
     const match = line.match(/^\s*(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
     const amount = match?.[1].replace(/,/g, '')
     if (amount && toPence(amount) != null) candidates.add(amount)
     const dateLine = line.replace(/^\s*your take[ -]home pay is\s+(?:£|GBP)\s*[\d,]+\s*\.\s*\d{2}\s+for\s+/i, 'Pay date ')
-    const label = dateLine.match(/\b(?:pay(?:ment)?\s+date|date\s+(?:paid|of\s+payment))\s*:?\s*((?:\d{4}-\d{2}-\d{2}|\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*(?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}))(?!\d)/i)?.[1]
-    if (!label) continue
-    const isoDate = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-    const numeric = label.match(/^(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})$/)
-    const named = label.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})$/i)
-    const day = isoDate?.[3] ?? numeric?.[1] ?? named?.[1]
-    const month = isoDate?.[2] ?? numeric?.[2] ?? (named && String(printedMonth(named[2])))
-    const year = isoDate?.[1] ?? numeric?.[3] ?? named?.[3]
-    if (day && month && year) {
-      const iso = (year.length === 2 ? '20' + year : year) + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0')
-      const parsed = new Date(iso + 'T12:00:00Z')
-      if (Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) dates.add(iso)
+    const label = dateLine.match(inlineDateRe)?.[1]
+    if (label) {
+      const iso = parsePrintedDate(label)
+      if (iso) dates.add(iso)
+      continue
+    }
+    if (payDateLabelRe.test(dateLine) && !otherDateLabelRe.test(dateLine) && !(dateLine.match(singleDateRe)?.length)) {
+      const nextLine = lines[i + 1] ?? ''
+      const nextMatches = Array.from(nextLine.matchAll(singleDateRe), m => m[0])
+      if (nextMatches.length === 1) {
+        const iso = parsePrintedDate(nextMatches[0])
+        if (iso) dates.add(iso)
+      }
     }
   }
   return { amount: candidates.size === 1 ? Array.from(candidates)[0] : '', dates }
@@ -74,10 +100,26 @@ export function payslipPayMonth(text: string) {
   const { dates } = scanPayslip(text)
   const months = new Set(Array.from(dates, date => date.slice(0, 7)))
   if (months.size) return months.size === 1 ? Array.from(months)[0] : ''
+  const periodEndRe = new RegExp('\\b(?:pay\\s+)?period\\s+end(?:ing)?\\s*:?\\s*(' + datePattern + ')(?!\\d)', 'i')
   for (const line of text.split(/\r?\n/)) {
-    const label = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip for)\s*:?\s*([A-Za-z]+)\s+(\d{4})\s*$/i)
-    const month = label && printedMonth(label[1])
-    if (label && month) months.add(label[2] + '-' + String(month).padStart(2, '0'))
+    const namedPeriod = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip(?:\s+for|\s*[-–:])|monthly payslip\s*:?)\s*:?\s*([A-Za-z]{3,9}\.?)\s+(\d{4})\s*$/i)
+    if (namedPeriod) {
+      const m = printedMonth(namedPeriod[1])
+      if (m) months.add(namedPeriod[2] + '-' + String(m).padStart(2, '0'))
+      continue
+    }
+    const numericPeriod = line.match(/^\s*(?:pay(?:ment)? (?:period|month)|payslip for)\s*:?\s*(?:(\d{4})-(0[1-9]|1[0-2])|(0?[1-9]|1[0-2])\s*\/\s*(\d{4}))\s*$/i)
+    if (numericPeriod) {
+      const y = numericPeriod[1] ?? numericPeriod[4]
+      const m = numericPeriod[2] ?? numericPeriod[3].padStart(2, '0')
+      months.add(`${y}-${m}`)
+      continue
+    }
+    const endMatch = line.match(periodEndRe)?.[1]
+    if (endMatch) {
+      const iso = parsePrintedDate(endMatch)
+      if (iso) months.add(iso.slice(0, 7))
+    }
   }
   return months.size === 1 ? Array.from(months)[0] : ''
 }

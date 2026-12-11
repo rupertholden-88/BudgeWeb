@@ -46,6 +46,8 @@ On capped savings: assets.cappedSavings lists accounts (typically regular savers
 
 On tax and benefits: where a dependant exists and either grossAnnualIncomePerPerson figure exceeds £60,000, raise the High Income Child Benefit Charge (it claws back Child Benefit between £60k and £80k of adjusted net income, and salary-sacrifice pension contributions reduce adjusted net income — so higher pension contributions can reduce or remove it). If gross figures are null but take-home pay suggests either earner may be above roughly £60k gross, mention it as something to check rather than asserting it.
 
+On confirmed payslip history: payHistoryPerPerson gives an anonymised summary of confirmed monthly payslips per earner (same person order as grossAnnualIncomePerPerson; null when no payslips are imported for that person). When present, use it to ground your read in their actual pay trajectory rather than a single static snapshot: note variable pay or bonuses (bonusesLast12Months vs regular monthly take-home), flag if their recorded Budget monthly income looks out of step with latestNetMonthly/averageNetMonthly, use latestEmployeePensionMonthly and latestEmployerPensionMonthly when asset-level pensionContributionsPerPerson are zero/unrecorded, and use grossLast12Months (checking grossLast12Months.months so partial-year records aren't mistaken for a full 12-month salary) to sharpen pension-percentage, HICBC and £100k Personal Allowance / funded-childcare threshold observations.
+
 Household summary (monthly figures unless stated; debts and renewals include per-item detail):
 ${JSON.stringify(summary, null, 2)}
 

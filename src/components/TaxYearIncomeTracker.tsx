@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
 import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
+import { taxYearPayslips } from '@/lib/payslipHistory'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 
@@ -30,9 +31,12 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
   const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
   const plan = data.childcarePlans?.[owner]?.[year] ?? {}
   const projection = projectIncome(plan)
-  const bonusHistory = previousBonuses(year, plan.payDate ?? '', data.categories
+  const ownerSlips = data.categories
     .filter(category => category.owner === owner && category.type === 'INCOME')
-    .flatMap(category => category.items.flatMap(item => item.payslips ?? [])))
+    .flatMap(category => category.items.flatMap(item => item.payslips ?? []))
+  const yearSlips = taxYearPayslips(ownerSlips, year)
+  const effectivePayThrough = plan.payDate || yearSlips.latestMonth
+  const bonusHistory = previousBonuses(year, effectivePayThrough, ownerSlips)
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
   return <details className="panel mb-4 px-4 py-2">
     <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
@@ -43,8 +47,8 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
     <label className="block my-3">Tax year<select className={input + ' sm:max-w-xs'} value={year} onChange={e => setYear(Number(e.target.value))}>
       {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
     </select></label>
-    <p className="text-label text-muted">6 April {year} to 5 April {year + 1}</p>
-    <TrackerForm key={owner + ':' + year} year={year} plan={plan} bonusHistory={bonusHistory} update={patch => onUpdate(owner, year, patch)} />
+    <p className="text-label text-muted">6 April {year} to 5 April {year + 1}{yearSlips.confirmedInYear.length > 0 ? ` · ${yearSlips.confirmedInYear.length} confirmed ${yearSlips.confirmedInYear.length === 1 ? 'payslip' : 'payslips'} recorded (May–Mar)` : ''}</p>
+    <TrackerForm key={owner + ':' + year} year={year} plan={plan} effectivePayThrough={effectivePayThrough} bonusHistory={bonusHistory} update={patch => onUpdate(owner, year, patch)} />
     <p className="text-label flex flex-wrap gap-3 py-2">
       <a className="underline" href="https://www.gov.uk/guidance/adjusted-net-income">HMRC income calculation</a>
       <a className="underline" href="https://www.gov.uk/free-childcare-if-working/check-youre-eligible">Childcare eligibility</a>
@@ -52,8 +56,8 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
   </details>
 }
 
-function TrackerForm({ year, plan, bonusHistory, update }: {
-  year: number; plan: IncomePlan; bonusHistory: ReturnType<typeof previousBonuses>; update: (patch: IncomePlan) => void
+function TrackerForm({ year, plan, effectivePayThrough, bonusHistory, update }: {
+  year: number; plan: IncomePlan; effectivePayThrough: string; bonusHistory: ReturnType<typeof previousBonuses>; update: (patch: IncomePlan) => void
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
@@ -164,7 +168,7 @@ function TrackerForm({ year, plan, bonusHistory, update }: {
       {bonusHistory.length > 0 ? <>
         <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
         <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
-      </> : <p className="mb-0">{plan.payDate ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm a pay date for this forecast to match the remaining months. You can record older slips under Analysis → Income tracker.'}</p>}
+      </> : <p className="mb-0">{effectivePayThrough ? 'No matching bonuses in confirmed payslips. Enter your estimate above if you expect one.' : 'Confirm a pay date or import your payslip folder above to match the remaining months.'}</p>}
       <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison because the tax year changes on 6 April and older records only store the month.</p>
     </div>}
     </div>)}

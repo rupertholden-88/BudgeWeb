@@ -6,31 +6,90 @@ export function localModel(): LocalModel | undefined {
   return (window as Window & { LanguageModel?: LocalModel }).LanguageModel
 }
 const aliases: Record<PayField, RegExp> = {
-  net: /^(net pay this period|net(?: pay| payment| wages| salary| amount)?|(?:amount|total) (?:paid|payable)|take[ -]home pay)\b/i,
-  gross: /^(?:total )?gross (?:pay|earnings|wages|salary)\b/i,
-  basic: /^(?:basic (?:pay|salary|wages)|salary|normal pay)\b/i,
-  bonus: /^(?:(?:annual|performance|discretionary) )?bonus(?: payment)?\b/i,
+  net: /^(?:total\s+)?(?:net pay this period|net(?: pay| payment| wages| salary| amount)?|(?:amount|total) (?:paid|payable)|take[ -]home(?: pay)?)\b/i,
+  gross: /^(?:total )?gross (?:pay|earnings|wages|salary)(?: this period)?\b/i,
+  basic: /^(?:basic (?:pay|salary|wages)|(?:regular|monthly) (?:pay|salary)|salary|normal pay)\b/i,
+  bonus: /^(?:(?:annual|performance|discretionary|quarterly|monthly|cash) )?bonus(?: payment| pay)?\b/i,
   overtime: /^overtime(?: pay)?\b/i,
-  tax: /^(?:paye(?: tax)?|income tax|tax(?: deducted)?)\b/i,
-  ni: /^(?:employee(?:'s)? (?:ni|nic|national insurance)|national insurance|ni contribution|nic)\b/i,
-  pension: /^(?:employee(?:'s)? pension(?: contribution)?|pension contributions?)\b/i,
-  studentLoan: /^student loan(?: repayment)?\b/i,
-  employerPension: /^employer(?:'s)? pension(?: contribution)?\b/i,
+  tax: /^(?:paye(?: income)?(?: tax)?|income tax|tax(?: deducted| paid)?)\b/i,
+  ni: /^(?:employee(?:'s)? (?:ni|nic|national insurance)|national insurance(?: contributions?)?|ni contributions?|ee ni(?:c)?|nic)\b/i,
+  pension: /^(?:employee(?:'s)? pension(?: contributions?)?|workplace pension(?:\s+ee)?|pension(?:\s+\(ee\)|\s+ee|\s+salary\s+sacrifice)|pension contributions?)\b/i,
+  studentLoan: /^student loan(?: repayments?|\s+plan\s*\d+)?\b/i,
+  employerPension: /^(?:employer(?:'s)? pension(?: contributions?)?|er pension(?: contributions?)?|pension(?:\s+\(er\)|\s+er))\b/i,
 }
 const money = /^(?:(?:GBP|£)\s*)?(-?)\s*(?:(?:GBP|£)\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\s*\.\s*\d{2})?)(?![\d.,])/i
 const cumulative = /\b(?:year[\s-]+to[\s-]+date|to date|Y\.?T\.?D\.?|cumulative)\b/i
 
+const columnRules: [RegExp, PayField | null][] = [
+  [/^(?:total\s+)?(?:gross|net|taxable|pensionable|niable)?\s*(?:pay|earnings|deductions|payments|tax|ni|nic|pension)?\s*(?:year[\s-]+to[\s-]+date|to date|y\.?t\.?d\.?|cumulative)\b/i, null],
+  [/^(?:year[\s-]+to[\s-]+date|y\.?t\.?d\.?)\s+(?:gross|net|taxable|pay|deductions|tax|ni|pension)(?:\s+pay)?\b/i, null],
+  [/^(?:total\s+)?(?:taxable|pensionable|niable)\s+(?:pay|gross|earnings)\b/i, null],
+  [/^(?:total\s+)?(?:deductions|payments|additions)\b/i, null],
+  [/^(?:total\s+)?(?:net pay this period|net\s+(?:pay|payment|amount)|take[ -]home(?:\s+pay)?|(?:amount|total)\s+(?:paid|payable))\b/i, 'net'],
+  [/^(?:total\s+)?gross\s+(?:pay|earnings|wages|salary)\b/i, 'gross'],
+  [/^(?:basic\s+(?:pay|salary|wages)|(?:regular|monthly)\s+(?:pay|salary))\b/i, 'basic'],
+  [/^(?:paye(?:\s+tax)?|income\s+tax|tax\s+deducted)\b/i, 'tax'],
+  [/^(?:employee(?:'s)?\s+(?:ni|nic|national\s+insurance)|national\s+insurance|ee\s+ni(?:c)?|ni\s+contribution|nic)\b/i, 'ni'],
+  [/^(?:employer(?:'s)?\s+pension(?:\s+contributions?)?|er\s+pension)\b/i, 'employerPension'],
+  [/^(?:employee(?:'s)?\s+pension(?:\s+contributions?)?|workplace\s+pension|pension\s+contributions?)\b/i, 'pension'],
+  [/^student\s+loan(?:\s+repayments?|\s+plan\s*\d+)?\b/i, 'studentLoan'],
+  [/^(?:(?:annual|performance|discretionary)\s+)?bonus(?:\s+pay(?:ment)?)?\b/i, 'bonus'],
+  [/^overtime(?:\s+pay)?\b/i, 'overtime'],
+]
+
+function parseColumnHeaders(line: string): (PayField | null)[] | null {
+  let rest = line.trim().replace(/^[|:\s]+|[|:\s]+$/g, '')
+  if (!rest) return null
+  const cols: (PayField | null)[] = []
+  while (rest) {
+    const matched = columnRules.find(([re]) => re.test(rest))
+    if (!matched) return null
+    const token = rest.match(matched[0])![0]
+    cols.push(matched[1])
+    rest = rest.slice(token.length).replace(/^[\s|]+/, '')
+  }
+  return cols.length >= 2 && cols.some(c => c != null) ? cols : null
+}
+
+function parseMoneyRow(line: string): number[] | null {
+  let rest = line.trim().replace(/^[|\s]+|[|\s]+$/g, '')
+  if (!rest) return null
+  const values: number[] = []
+  const tokenRe = /^(?:(?:GBP|£)\s*)?(-?)\s*(?:(?:GBP|£)\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)\s*\.\s*\d{2})(?![\d.,])/i
+  while (rest) {
+    const m = rest.match(tokenRe)
+    if (!m) return null
+    const num = Number(m[1] + m[2].replace(/[,\s]/g, ''))
+    if (!Number.isFinite(num)) return null
+    values.push(num)
+    rest = rest.slice(m[0].length).replace(/^[\s|]+/, '')
+  }
+  return values.length >= 2 ? values : null
+}
+
+const sideBySideSplitRe = /(\.\s*\d{2})\s+(?=(?:PAYE(?:\s+Income)?(?:\s+Tax)?|Income\s+Tax|Tax\s+Deducted|Employee(?:'s)?\s+(?:NI|NIC|National\s+Insurance|Pension(?:\s+Contributions?)?)|Employer(?:'s)?\s+Pension(?:\s+Contributions?)?|National\s+Insurance|NI\s+Contributions?|Workplace\s+Pension|Pension\s+Contributions?|Student\s+Loan(?:\s+Plan\s*\d+)?|Total\s+(?:Gross|Net)\s+Pay|Net\s+Pay|Total)(?!\s+(?:Y\.?T\.?D\.?|to\s+date|year[\s-]+to[\s-]+date))\s*:?\s*(?:GBP|£|-|\d))/gi
+
 export function readPayLines(text: string): Payslip {
   const amounts: Payslip['amounts'] = {}
   const uncertain = new Set<PayField>()
+  const record = (key: PayField, raw: number, signedDeductions: boolean) => {
+    const isDeduction = key === 'tax' || key === 'ni' || key === 'pension' || key === 'studentLoan'
+    const parsed = signedDeductions && isDeduction && raw < 0 ? -raw : raw
+    if (!Number.isFinite(parsed) || uncertain.has(key)) return
+    if (amounts[key] != null && amounts[key] !== parsed) {
+      delete amounts[key]
+      uncertain.add(key)
+    } else {
+      amounts[key] = parsed
+    }
+  }
   const source = text.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-')
   // Some payslips put narrative totals above a side-by-side payments/deductions table.
   const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
   const lines = source.split(/\r?\n/).flatMap(line => {
     const narrative = line.match(/^\s*(?:your take[ -]home pay is|this means your net pay is)\s+((?:GBP|£)\s*[\d,]+\s*\.\s*\d{2})(?:\s+for\b.*)?\s*$/i)
     if (narrative) return ['Net pay ' + narrative[1]]
-    if (!signedDeductions) return [line]
-    return line.replace(/(\d)\s+(?=(?:PAYE(?: Tax)?|National Insurance|Employee National Insurance|Student Loan|Total)\s+[-£\d])/gi, '$1\n').split('\n')
+    return line.replace(sideBySideSplitRe, '$1\n').split('\n')
   })
   const employer = source.match(/\b(?:your )?employer has (?:also )?paid\s+((?:GBP|£)\s*[\d,]+\s*\.\s*\d{2})\s+into\s+your pension fund\s+this period\b/i)
   if (signedDeductions && employer) lines.unshift('Employer pension ' + employer[1])
@@ -46,6 +105,15 @@ export function readPayLines(text: string): Payslip {
       continue
     }
     if (ytdSection) continue
+    const cols = parseColumnHeaders(line)
+    const rowValues = cols && index + 1 < lines.length ? parseMoneyRow(lines[index + 1]) : null
+    if (cols && rowValues && cols.length === rowValues.length) {
+      cols.forEach((key, colIdx) => {
+        if (key) record(key, rowValues[colIdx], signedDeductions)
+      })
+      index += 1
+      continue
+    }
     // An inline cumulative figure must never be mistaken for this period's pay.
     const ytd = line.search(cumulative)
     if (ytd >= 0) line = line.slice(0, ytd).trim()

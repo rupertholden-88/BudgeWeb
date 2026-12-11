@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { localDate } from '@/lib/mortgage'
 import { itemAmountForMonth, fmt, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
 import { buildFinancialSummary, hashSummary } from '@/lib/financialSummary'
+import { householdPayslipTimeline } from '@/lib/payslipHistory'
 import { useApiKey } from '@/hooks/useApiKey'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { ShieldCheck, AlertTriangle, Scale, TrendingUp, TrendingDown, CalendarClock, Sparkles, KeyRound, Zap, Shield, ChevronRight } from 'lucide-react'
@@ -483,6 +484,21 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   }, [data.spendHistory, monthTotals, today])
 
   const hasHistory = monthlyData.length > 1
+  const payTimeline = useMemo(() => {
+    const pts = householdPayslipTimeline(data)
+    return pts.map(p => ({
+      month: formatMonth(p.month),
+      [n1]: p.niamhNet,
+      [n2]: p.rupertNet,
+      Total: p.totalNet,
+      Bonus: p.totalBonus > 0 ? p.totalBonus : null,
+    }))
+  }, [data, n1, n2])
+  const hasPayTimeline = payTimeline.length > 1
+  const bothHavePayslips = useMemo(() => {
+    const pts = householdPayslipTimeline(data)
+    return pts.some(p => p.niamhNet != null) && pts.some(p => p.rupertNet != null)
+  }, [data])
 
   // Debt repayments are part of total expenses, so they get a row too —
   // otherwise the percentages can't add up to 100.
@@ -836,6 +852,39 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
       )}
 
       <CombineCards debts={data.debts} />
+
+      {/* Recorded pay history from imported payslips */}
+      {hasPayTimeline && (
+        <SectionCard
+          title="Recorded pay history"
+          sub={`Confirmed take-home pay across ${payTimeline.length} imported months`}
+        >
+          <ResponsiveContainer width="100%" height={180}>
+            <AreaChart data={payTimeline} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="gradPayTotal" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--positive)" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="var(--positive)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" padding={{ left: 14, right: 14 }} />
+              <YAxis hide />
+              <Tooltip content={<ChartTooltip />} />
+              {bothHavePayslips ? (
+                <>
+                  <Area type="monotone" dataKey={n1} name={n1} stroke="var(--niamh)" fill="none" strokeWidth={2} dot={false} connectNulls />
+                  <Area type="monotone" dataKey={n2} name={n2} stroke="var(--rupert)" fill="none" strokeWidth={2} dot={false} connectNulls />
+                </>
+              ) : null}
+              <Area type="monotone" dataKey="Total" name={bothHavePayslips ? 'Combined take-home' : 'Take-home pay'}
+                stroke="var(--positive)" fill="url(#gradPayTotal)" strokeWidth={2.5} dot={false} connectNulls />
+            </AreaChart>
+          </ResponsiveContainer>
+          <p className="text-caption text-muted mt-2 mb-0">
+            From confirmed payslips only — excludes unrecorded income sources and historical bills.
+          </p>
+        </SectionCard>
+      )}
 
       {/* Trend */}
       {hasHistory && (
