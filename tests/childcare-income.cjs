@@ -72,3 +72,12 @@ test('subtracts new qualifying nursery sacrifice once from forecast pay only', (
   assert.equal(model.projectIncome({ ...plan, nurserySacrifice: '29000.01' }), null)
   assert.equal(model.projectIncome({ ...plan, regularPay: '7500' }).adjusted, withNewSacrifice.adjusted)
 })
+
+test('payslip month comes from printed pay dates or explicit periods', () => {
+  assert.equal(model.payslipPayMonth('Payment date: 26 November 2026'), '2026-11')
+  assert.equal(model.payslipPayMonth('Pay date: 2025-12-24'), '2025-12')
+  assert.equal(model.payslipPayMonth('Tax year 2025/26\nPay period: Jan 2026'), '2026-01')
+  assert.equal(model.payslipPayMonth('Pay date 24/12/2026\nPay period: November 2026'), '2026-12')
+  assert.equal(model.payslipPayMonth('Pay date 24/12/2026\nPay date 26/11/2026'), '')
+  assert.equal(model.payslipPayMonth('Income year 2026\nInvoice date 24/12/2026'), '')
+})

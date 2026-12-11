@@ -433,7 +433,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
         />
         <span className="suffix">{item.paymentMonths ? "per payment" : "a month"}</span>
       </label>
-      {cat.type === 'INCOME' && cat.owner !== 'JOINT' && <PayslipReview key={item.id + (budget.user?.uid ?? '')} history={item.payslips ?? []} income={item.label} onSave={(slip, apply) => budget.savePayslip(cat.key, item.id, slip, apply)} />}
+      {cat.type === 'INCOME' && cat.owner !== 'JOINT' && <PayslipReview key={item.id + (budget.user?.uid ?? '')} history={item.payslips ?? []} income={item.label} onSave={(slip, apply) => budget.savePayslip(cat.key, item.id, slip, apply)} onSaveBatch={slips => budget.savePayslipBatch(cat.key, item.id, slips)} />}
       {focus === 'amount' && <AutoFocus selector='input[aria-label^="Amount per "]' />}
 
       {isExpense && (

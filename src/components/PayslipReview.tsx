@@ -3,11 +3,14 @@
 import { useEffect, useState } from 'react'
 import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip } from '@/lib/payslip'
 
-import { payslipTaxFields } from '@/lib/childcareIncome'
+import PayslipBatch from './PayslipBatch'
+import { payslipPayMonth } from '@/lib/childcareIncome'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
 
-type Props = { history: Payslip[]; income: string; onSave: (slip: Payslip, apply: boolean) => void }
+type Props = { history: Payslip[]; income: string; onSave: (slip: Payslip, apply: boolean) => void; onSaveBatch: (slips: Payslip[]) => void }
+const slipCount = (n: number) => n + (n === 1 ? ' payslip' : ' payslips')
+const folderInput = { webkitdirectory: '' }
 const button = 'min-h-[44px] px-3 rounded-xl bg-fill font-semibold'
 export default function PayslipReview(props: Props) {
   const [open, setOpen] = useState(false)
@@ -16,15 +19,14 @@ export default function PayslipReview(props: Props) {
     {open && <Review {...props} />}
   </section>
 }
-function Review({ history, income, onSave }: Props) {
+function Review({ history, income, onSave, onSaveBatch }: Props) {
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState<Payslip | null>(null)
   const [selected, select] = useState('')
   const [apply, setApply] = useState(false)
   const [text, setText] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const [fileIndex, setFileIndex] = useState(0)
-  const pdf = files[fileIndex]
+  const [pdf, setPdf] = useState<File | null>(null)
+  const [batch, setBatch] = useState<File[] | null>(null)
   const [preview, setPreview] = useState('')
   const [ai, setAI] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +47,7 @@ function Review({ history, income, onSave }: Props) {
   const valid = draft && validMonth(draft.month) && draft.amounts.net != null && draft.amounts.net >= 0 && Object.values(draft.amounts).every(Number.isFinite)
   async function makeDraft(source: string) {
     const matched = readPayLines(source)
-    const payMonth = payslipTaxFields(source).date.slice(0, 7)
+    const payMonth = payslipPayMonth(source)
     const model = ai && localModel()
     if (model && source.trim()) {
       try {
@@ -75,21 +77,6 @@ function Review({ history, income, onSave }: Props) {
     } finally { setBusy(false) }
   }
 
-  function advance() {
-    setDraft(null)
-    setApply(false)
-    setText('')
-    const next = files[fileIndex + 1]
-    if (next) {
-      setFileIndex(fileIndex + 1)
-      void reviewPdf(next)
-    } else {
-      setFiles([])
-      setFileIndex(0)
-      setMessage('Payslip review complete.')
-    }
-  }
-
   async function startReview() {
     setBusy(true)
     setApply(false)
@@ -97,20 +84,33 @@ function Review({ history, income, onSave }: Props) {
     try { setDraft(await makeDraft(text)) }
     finally { setBusy(false); setText('') }
   }
+  if (batch) return <PayslipBatch files={batch} history={history} onCancel={() => setBatch(null)} onSave={slips => {
+    onSaveBatch(slips)
+    const latest = slips.map(slip => slip.month).sort().reverse()[0]
+    if (latest) select(latest)
+    setBatch(null)
+    setMessage(slipCount(slips.length) + ' saved.')
+  }} />
+
   return <div className="mt-3 space-y-3 text-[15px]">
     {pdf && <div className="text-label">
-      <p className="break-words" aria-live="polite">Payslip {fileIndex + 1} of {files.length} · {pdf.name}</p>
+      <p className="break-words" aria-live="polite">{pdf.name}</p>
       {preview && <a className="inline-block underline min-h-[44px]" href={preview} target="_blank" rel="noreferrer">Open original payslip</a>}
     </div>}
     {!draft && !pdf && <div className="space-y-3">
-      <p>Choose one or more monthly GBP payslips from Documents / Payslips and review each one. You can also paste text or enter figures by hand.</p>
+      <p>Choose a folder or select multiple monthly GBP payslips for this income entry. Review the figures together and save the batch.</p>
       <label className="block">Import payslip PDFs
         <input className="block max-w-full" type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={e => {
           const selected = Array.from(e.target.files ?? [])
-          if (!selected.length) return
-          setFiles(selected)
-          setFileIndex(0)
-          void reviewPdf(selected[0])
+          if (selected.length > 1) setBatch(selected)
+          else if (selected[0]) { setPdf(selected[0]); void reviewPdf(selected[0]) }
+        }} />
+      </label>
+      <label className="block">Import payslip folder
+        <input {...folderInput} type="file" multiple className="block max-w-full" disabled={busy} onChange={e => {
+          const pdfs = Array.from(e.target.files ?? []).filter(file => /\.pdf$/i.test(file.name) || file.type === 'application/pdf')
+          if (pdfs.length) setBatch(pdfs)
+          else setMessage('No PDFs found in that folder.')
         }} />
       </label>
       <label className="block">Payslip text
@@ -120,7 +120,7 @@ function Review({ history, income, onSave }: Props) {
       <button className={button} disabled={busy} onClick={startReview}>{busy ? 'Reading…' : text.trim() ? 'Read pay figures' : 'Enter figures manually'}</button>
     </div>}
     {!draft && !pdf && ordered.length > 0 && <label className="block">Saved payslip month <select value={shown?.month} onChange={e => select(e.target.value)}>{ordered.map(s => <option key={s.month}>{s.month}</option>)}</select></label>}
-    {shown && !(pdf && !draft) && <div key={pdf ? fileIndex : 'single'} className="space-y-2">
+    {shown && !(pdf && !draft) && <div key={pdf?.name ?? 'single'} className="space-y-2">
       <h3 className="font-semibold">{draft ? 'Check the figures against your payslip' : 'Confirmed pay figures'}</h3>
       {draft && <label className="block">Pay month <input type="month" value={draft.month} onChange={e => { setDraft({...draft, month:e.target.value}); setApply(false) }} /></label>}
       {fieldKeys.filter(k => draft || shown.amounts[k] != null).map(k => <label key={k} className="flex items-center justify-between gap-2 min-h-[44px]">{payFields[k]}
@@ -136,15 +136,16 @@ function Review({ history, income, onSave }: Props) {
       {draft && <>
         {pdf && text && <details><summary className="cursor-pointer py-2 text-label">See recognised text</summary><pre className="whitespace-pre-wrap break-words max-h-48 overflow-auto text-caption">{text}</pre></details>}
         {history.some(s => s.month === draft.month) && <p>Saving replaces the figures already recorded for {draft.month}.</p>}
-        {newest && files.length <= 1 && <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" checked={apply} onChange={e => setApply(e.target.checked)} /> Also use this take-home pay as the recurring monthly amount for {income}</label>}
+        {newest && <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" checked={apply} onChange={e => setApply(e.target.checked)} /> Also use this take-home pay as the recurring monthly amount for {income}</label>}
         <button className={button + ' disabled:opacity-50'} disabled={!valid} onClick={() => {
           if (!valid) return
-          onSave(draft, Boolean(newest && apply && files.length <= 1))
+          onSave(draft, Boolean(newest && apply))
           select(draft.month)
-          if (pdf) advance()
-          else { setDraft(null); setApply(false); setMessage('Confirmed figures saved.') }
-        }}>{pdf && fileIndex + 1 < files.length ? 'Save and review next' : 'Save confirmed figures'}</button>
-        {pdf && <button type="button" className={button + ' ml-2'} onClick={advance}>Skip this payslip</button>}
+          setPdf(null); setDraft(null); setApply(false); setText(''); setMessage('Confirmed figures saved.')
+        }}>Save confirmed figures</button>
+        {pdf && <button type="button" className={button + ' ml-2'} onClick={() => {
+          setPdf(null); setDraft(null); setApply(false); setText(''); setMessage('')
+        }}>Skip this payslip</button>}
       </>}
     </div>}
     <p role="status">{message}</p>
