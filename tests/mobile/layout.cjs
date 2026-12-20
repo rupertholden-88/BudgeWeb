@@ -144,7 +144,7 @@ async function check(browser, engine, width, height, dark=false) {
         await scenario.getByText(/first month you couldn’t cover/).waitFor()
         assert.match(await scenario.innerText(), /£2,624/)
         await scenario.locator('summary').tap()
-        await net.getByText('Review essential costs').tap()
+        await net.getByText('Review essential costs',{exact:true}).tap()
         await net.getByRole('checkbox',{name:/Groceries/}).tap()
         await net.getByText('8.3 months',{exact:true}).waitFor()
         await net.getByText('Choose accessible savings').tap()
