@@ -190,7 +190,50 @@ function LapsedBanner({ title, meta, onOpen, onRenewed, onUpdateDate }: {
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  useModal(ref, onClose)
+  useModal(ref, closeSheet)
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null)
+  const settling = useRef<Animation | null>(null)
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0 || settling.current || !window.matchMedia('(max-width: 639px)').matches) return
+    if ((e.target as Element).closest('button')) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  }
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current
+    if (!start || start.id !== e.pointerId || !ref.current) return
+    const dy = e.clientY - start.y
+    ref.current.style.translate = '0 ' + (dy > Math.abs(e.clientX - start.x) ? dy : 0) + 'px'
+  }
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current
+    const sheet = ref.current
+    if (!start || start.id !== e.pointerId || !sheet) return
+    drag.current = null
+    const dy = e.clientY - start.y
+    const dismiss = e.type === 'pointerup' && dy > Math.abs(e.clientX - start.x)
+      && dy >= Math.min(90, Math.max(48, sheet.clientHeight * 0.2))
+    const from = sheet.style.translate
+    sheet.style.translate = ''
+    if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (dismiss) closeSheet()
+      return
+    }
+    const animation = sheet.animate([{ translate: from }, { translate: dismiss ? '0 100%' : '0 0' }],
+      { duration: 160, easing: 'ease-out', fill: 'forwards' })
+    settling.current = animation
+    animation.onfinish = () => {
+      settling.current = null
+      animation.cancel()
+      if (dismiss && sheet.isConnected) closeSheet()
+    }
+  }
+  function closeSheet() {
+    const field = document.activeElement
+    if (field instanceof HTMLElement && ref.current?.contains(field)) field.blur()
+    onClose()
+  }
   // Safari shrinks the visual viewport when the keyboard opens, even if dvh stays fixed.
   useEffect(() => {
     const viewport = window.visualViewport
@@ -220,18 +263,23 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [])
   // Portalled to <body> so it sits above the tab bar, outside the screen's stacking context.
   return createPortal(
-    <div className="sheet-overlay fixed inset-0 z-[900] flex items-end sm:items-center justify-center sm:p-6" style={{ background: 'var(--scrim)' }} onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-[900] flex items-end sm:items-center justify-center sm:p-6" style={{ background: 'var(--scrim)' }} onClick={closeSheet}
+      onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
       {/* A bottom sheet on phones; a centred dialog on tablets and desktop. */}
       <div
         ref={ref} tabIndex={-1}
         role="dialog" aria-modal="true" aria-label={title}
-        className="sheet-enter outline-none w-full max-w-[480px] sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] overflow-y-auto bg-bg rounded-t-[22px] sm:rounded-[22px] px-5 sm:px-6 pt-2 sm:pt-3 pb-[calc(24px+env(safe-area-inset-bottom))] sm:pb-6 sm:shadow-[0_24px_60px_-20px_rgba(0,0,0,.45)]"
+        className="sheet-enter overscroll-contain scroll-pt-16 outline-none w-full max-w-[480px] sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] overflow-y-auto bg-bg rounded-t-[22px] sm:rounded-[22px] px-5 sm:px-6 pt-2 sm:pt-3 pb-[calc(24px+env(safe-area-inset-bottom))] sm:pb-6 sm:shadow-[0_24px_60px_-20px_rgba(0,0,0,.45)]"
         onClick={e => e.stopPropagation()}
       >
-        <div className="w-10 h-1 rounded-full bg-line-2 mx-auto mb-1 sm:hidden" aria-hidden="true" />
-        <div className="flex items-center justify-between min-h-[44px]">
-          <span className="text-label text-muted truncate">{title}</span>
-          <button onClick={onClose} aria-label="Close" className="w-[44px] h-[44px] -mr-3 grid place-items-center text-muted cursor-pointer"><X size={20} /></button>
+        <div className="sticky -top-2 z-10 bg-bg -mx-5 -mt-2 px-5 pt-2 touch-none select-none cursor-grab active:cursor-grabbing sm:static sm:mx-0 sm:mt-0 sm:p-0 sm:touch-auto sm:cursor-auto"
+          onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
+          onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
+          <div className="w-10 h-1 rounded-full bg-line-2 mx-auto mb-1 sm:hidden" aria-hidden="true" />
+          <div className="flex items-center justify-between min-h-[44px]">
+            <span className="text-label text-muted truncate">{title}</span>
+            <button onClick={closeSheet} aria-label="Close" className="w-[44px] h-[44px] -mr-3 grid place-items-center text-muted cursor-pointer"><X size={20} /></button>
+          </div>
         </div>
         {children}
       </div>
