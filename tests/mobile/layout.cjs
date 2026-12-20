@@ -1,5 +1,5 @@
 // Run with Playwright available against a local test build with dummy Firebase settings.
-const { chromium, webkit } = require('playwright')
+const { chromium, webkit, devices } = require('playwright')
 const assert = require('node:assert/strict')
 const port = Number(process.env.PORT || 3275)
 const url = 'http://127.0.0.1:' + port
@@ -23,7 +23,7 @@ const sample = (large) => {
   }
 }
 async function check(browser, engine, width, height, dark=false) {
-  const context = await browser.newContext({ viewport:{width,height}, isMobile:true, hasTouch:true, deviceScaleFactor:2, locale:'en-GB' })
+  const context = await browser.newContext({ ...(width === 412 && engine === 'chromium' ? devices['Pixel 7'] : {}), viewport:{width,height}, isMobile:true, hasTouch:true, deviceScaleFactor:2, locale:'en-GB' })
   try {
     await context.route('**/*', route => route.request().url().startsWith(url+'/') ? route.continue() : route.abort())
     const page = await context.newPage()
@@ -118,7 +118,7 @@ async function check(browser, engine, width, height, dark=false) {
         assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).jointSplit.firstPercent),60)
         await page.getByText('£3,069.60',{exact:true}).first().waitFor()
       }
-      if (screen === 'Budget' && width === 375) {
+      if (screen === 'Budget' && (width === 375 || width === 412)) {
         await page.locator('button[aria-expanded]').filter({hasText:'Household'}).first().tap()
         await page.getByText('Council tax', {exact:true}).first().tap()
         const amount = page.getByRole('textbox',{name:'Amount per month for Council tax'})
@@ -154,7 +154,54 @@ async function check(browser, engine, width, height, dark=false) {
         await page.getByText('Council tax',{exact:true}).first().tap()
         await pick('Essential').waitFor()
         assert.equal(await pick('Essential').getAttribute('aria-pressed'),'true')
+        const waitDepth = depth => page.waitForFunction(expected => (history.state?.budgeDepth ?? 0) === expected, depth)
+        await waitDepth(1)
+        await pick('Move to…').tap()
+        await waitDepth(2)
+        await page.goBack()
+        await page.getByRole('dialog',{name:/Move Council tax/}).waitFor({state:'hidden'})
+        await waitDepth(1)
+        await amount.fill('195.60')
+        await page.goBack()
+        await dialog.waitFor({state:'hidden'})
+        await waitDepth(0)
+        const reopen = async () => {
+          await page.getByText('Council tax',{exact:true}).first().tap()
+          await amount.waitFor()
+          await waitDepth(1)
+          await page.waitForTimeout(250)
+        }
+        await reopen()
+        assert.equal(await amount.inputValue(),'195.6')
+        const touch = engine === 'chromium' ? await context.newCDPSession(page) : null
+        const pull = async distance => {
+          const box = await dialog.boundingBox()
+          const x = Math.round(box.x+box.width/2)
+          const y = Math.round(box.y+10)
+          if (touch) {
+            const send = (type,dy) => touch.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y:y+dy}]})
+            await send('touchStart',0)
+            await send('touchMove',Math.round(distance/2))
+            await send('touchMove',distance)
+            await send('touchEnd',0)
+          } else {
+            await page.mouse.move(x,y)
+            await page.mouse.down()
+            await page.mouse.move(x,y+distance,{steps:5})
+            await page.mouse.up()
+          }
+        }
+        await pull(22)
+        await page.waitForTimeout(300)
+        assert.ok(await dialog.isVisible())
+        await dialog.evaluate(el => el.scrollTop = el.scrollHeight)
+        assert.ok(await dialog.evaluate(el => el.scrollTop > 0))
+        await pull(135)
+        await dialog.waitFor({state:'hidden'})
+        await waitDepth(0)
+        await reopen()
         await pick('Close').tap()
+        await waitDepth(0)
         await tap('Home')
         await page.getByText('£196',{exact:true}).first().waitFor()
       }

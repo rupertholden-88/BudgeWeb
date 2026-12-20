@@ -17,7 +17,53 @@ export function ownerTextClass(owner: Owner) {
   return 'text-joint'
 }
 
-const modalStack: symbol[] = []
+const modalStack: Array<() => void> = []
+let historyDepth = 0
+let returning = false
+
+// A same-URL entry per open layer lets the system Back gesture dismiss only
+// the top dialog. Keep Next's router state and never traverse past our entries.
+function syncModalHistory() {
+  if (returning) return
+  if (historyDepth > modalStack.length) {
+    if (history.state?.budgeDepth === historyDepth) {
+      returning = true
+      history.go(modalStack.length - historyDepth)
+      return
+    }
+    historyDepth = 0
+  }
+  // A reload or Forward can land on an entry from a dialog that no longer
+  // exists. Treat it as the base so closing a new sheet never skips past it.
+  if (!historyDepth && modalStack.length && history.state?.budgeDepth) {
+    const state = { ...history.state }
+    delete state.budgeDepth
+    history.replaceState(state, '', location.href)
+  }
+  while (historyDepth < modalStack.length) {
+    history.pushState({ ...history.state, budgeDepth: historyDepth + 1 }, '', location.href)
+    historyDepth++
+  }
+  if (historyDepth) window.addEventListener('popstate', handleModalBack)
+  else window.removeEventListener('popstate', handleModalBack)
+}
+
+function handleModalBack(event: PopStateEvent) {
+  const depth = event.state?.budgeDepth ?? 0
+  if (returning) {
+    // A close button, Escape or a drag already dismissed the corresponding UI.
+    returning = false
+    historyDepth = depth
+    syncModalHistory()
+    return
+  }
+  if (depth >= historyDepth) return
+  historyDepth = depth
+  const dismissed = modalStack.splice(depth)
+  for (const close of dismissed.reverse()) close()
+  if (!depth) window.removeEventListener('popstate', handleModalBack)
+}
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /**
@@ -29,14 +75,16 @@ export function useModal(ref: React.RefObject<HTMLElement>, onClose: () => void)
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    const id = Symbol('modal')
-    modalStack.push(id)
+    const dismiss = () => close.current()
+    modalStack.push(dismiss)
+    // Coalesce Strict Mode remounts and dialogs replaced in a single render.
+    queueMicrotask(syncModalHistory)
     const opener = document.activeElement as HTMLElement | null
     const el = ref.current
     // Give the content a moment to mount, then focus the dialog itself unless something inside asked for focus.
     const t = setTimeout(() => { if (el && !el.contains(document.activeElement)) el.focus() }, 30)
     const onKey = (e: KeyboardEvent) => {
-      if (modalStack[modalStack.length - 1] !== id || !el) return
+      if (modalStack[modalStack.length - 1] !== dismiss || !el) return
       if (e.key === 'Escape') { e.preventDefault(); close.current(); return }
       if (e.key !== 'Tab') return
       const items = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(x => x.offsetParent !== null)
@@ -50,8 +98,11 @@ export function useModal(ref: React.RefObject<HTMLElement>, onClose: () => void)
     return () => {
       clearTimeout(t)
       window.removeEventListener('keydown', onKey)
-      const i = modalStack.indexOf(id)
-      if (i >= 0) modalStack.splice(i, 1)
+      const i = modalStack.indexOf(dismiss)
+      if (i >= 0) {
+        modalStack.splice(i, 1)
+        queueMicrotask(syncModalHistory)
+      }
       if (opener && document.contains(opener)) opener.focus()
     }
   }, []) // eslint-disable-line
