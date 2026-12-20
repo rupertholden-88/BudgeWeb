@@ -271,12 +271,10 @@ export function StatCard({ label, value, sub, intent }: {
 export function AmountCell({ value, onChange, className }: { value: number; onChange: (v: number) => void; className?: string }) {
   const [editing, setEditing] = useState(false)
   const [raw, setRaw] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  const start = () => { setRaw(value === 0 ? '' : String(value)); setEditing(true); setTimeout(() => inputRef.current?.select(), 0) }
+  const start = () => { setRaw(value === 0 ? '' : String(value)); setEditing(true) }
   const commit = () => { const n = parseFloat(raw.replace(/[£,]/g, '')); onChange(isNaN(n) ? 0 : n); setEditing(false) }
   if (editing) return (
     <input
-      ref={inputRef}
       value={raw}
       onChange={e => setRaw(e.target.value)}
       onBlur={commit}
