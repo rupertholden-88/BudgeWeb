@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, PiggyBank, Home, CreditCard, Wallet } from 'lucide-react'
-import { fmt, fmtBudget, monthKey, netWorth } from '@/lib/models'
+import { transferMoney, fmt, fmtBudget, monthKey, netWorth } from '@/lib/models'
 import AccountLandscape from './AccountLandscape'
 import SavingsScreen from './SavingsScreen'
 import DebtsScreen from './DebtsScreen'
@@ -113,6 +113,18 @@ export default function WealthScreen({ budget, onOpenAdvisor, focusSection, onSe
               <p className="m-0 text-lead">Net worth</p>
               <div className={Math.abs(worth.total) >= 999999.5 ? "life-total large-worth" : "life-total"}>{hasRecords ? fmt(worth.total) : '—'}</div>
               <p className="text-label text-muted mt-1 mb-0">{hasRecords ? 'Accounts, pensions and property, less everything owed.' : 'Add your balances to see what you own and owe.'}</p>
+              {hasRecords && <details className="text-label">
+                <summary className="font-semibold py-3 min-h-[44px] cursor-pointer">How net worth adds up</summary>
+                <dl className="num mt-0">
+                  {([
+                    ['Accounts and investments', worth.liquid], ['Pensions', worth.pensions],
+                    ['Property', worth.property], ['Less outstanding debt', -worth.debts], ['Net worth', worth.total],
+                  ] as const).map(([label, amount]) => <div key={label} className="flex flex-wrap gap-x-2 justify-between py-2 border-t border-line">
+                    <dt>{label}</dt><dd className="m-0 font-semibold">{transferMoney(amount === 0 ? 0 : amount)}</dd>
+                  </div>)}
+                </dl>
+                <p className="life-note">Check this month’s balances in Accounts. Budge can carry forward earlier figures. Only accessible cash counts towards your safety net in Insights.</p>
+              </details>}
               <AccountLandscape data={data} />
             </section>
             <div className="mt-4 lg:mt-0">

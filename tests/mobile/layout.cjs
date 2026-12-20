@@ -81,7 +81,12 @@ async function check(browser, engine, width, height, dark=false) {
       }
       if (screen === 'Budget' && (width === 393 || width === 430)) {
         const flow = page.getByRole('region', {name:'Household money flow'})
+        const flowHelp = flow.getByText('How to read the flow',{exact:true})
+        await flowHelp.tap()
+        await flow.getByText(/Wider ribbons/).waitFor()
+        await flowHelp.tap()
         const drawing = flow.locator(':scope > svg')
+        await drawing.scrollIntoViewIfNeeded()
         const bounds = await drawing.boundingBox()
         // Check both sides of the printed ribbons, well clear of the blended centre.
         await drawing.tap({position:{x:bounds.width * 0.1, y:42}})
@@ -134,7 +139,12 @@ async function check(browser, engine, width, height, dark=false) {
       if (screen === 'Insights' && (width === 393 || width === 430)) {
         const net = page.getByRole('region',{name:'Your safety net'})
         await net.getByText('6.7 months',{exact:true}).waitFor()
-        await net.getByText('Review essential costs').tap()
+        const scenario = net.locator('details').filter({has:page.locator('summary',{hasText:'Essentials only'})})
+        await scenario.locator('summary').tap()
+        await scenario.getByText(/first month you couldn’t cover/).waitFor()
+        assert.match(await scenario.innerText(), /£2,624/)
+        await scenario.locator('summary').tap()
+        await net.getByText('Review essential costs',{exact:true}).tap()
         await net.getByRole('checkbox',{name:/Groceries/}).tap()
         await net.getByText('8.3 months',{exact:true}).waitFor()
         await net.getByText('Choose accessible savings').tap()
@@ -150,6 +160,10 @@ async function check(browser, engine, width, height, dark=false) {
         await page.getByRole('region',{name:'Joint account history'}).getByText(/Alex £3,069.60 · Jamie £2,046.40/).waitFor()
       }
       if (screen === 'Wealth' && width === 393) {
+        const worthHelp = page.getByText('How net worth adds up',{exact:true})
+        await worthHelp.tap()
+        await page.locator('dd').getByText('£184,320',{exact:true}).waitFor()
+        await worthHelp.tap()
         await page.getByRole('button',{name:'12M',exact:true}).tap()
         await page.getByRole('button',{name:/Previous/}).first().tap()
         await page.getByText(/£67,750/).first().waitFor()
@@ -161,6 +175,13 @@ async function check(browser, engine, width, height, dark=false) {
       const button = name => page.getByRole('button', { name, exact:true })
       const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('budge-data')))
       await button('Settings').tap()
+      const guide = page.getByText('How Budge works',{exact:true})
+      await guide.tap()
+      const syncHelp = page.getByText('How do I know my changes are saved?',{exact:true})
+      await syncHelp.tap()
+      await page.getByText(/reconnect and tap Retry/).waitFor()
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+engine+'-Guide.png',scale:'css'})
+      await guide.tap()
       const paste = page.getByRole('textbox', {name:'Paste backup text'})
       await paste.fill('{"categories":[{}]}')
       await button('Preview backup').tap()

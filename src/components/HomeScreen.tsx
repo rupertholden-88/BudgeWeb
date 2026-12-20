@@ -55,7 +55,7 @@ export default function HomeScreen({ budget: { data, totals }, open }: Props) {
             </button>
           ))}
           {!dates.length && <button className="text-left text-body text-muted py-2" onClick={() => open('budget')}>No dates in the next 60 days. Add a payment day to a bill in <u>Budget</u> to see it here.</button>}
-          {dates.length > 0 && <p className="text-caption text-muted mt-2">Next 60 days · scheduled dates only. Check Insights for month-only dates.</p>}
+          {dates.length > 0 && <p className="text-caption text-muted mt-2">These are planned dates for the next 60 days. Check your bank to confirm payment. See Insights for dates without an exact day.</p>}
         </section>
       </div>
       <section className="px-5 mt-6 lg:mt-0">

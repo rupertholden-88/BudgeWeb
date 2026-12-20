@@ -12,14 +12,19 @@ function project(cash: number | null, recurring: number[], extras: number[], pay
   const year = gaps.map((gap, i) => gap + extras[i])
   const average = sum(year) / 1200
   const hasCosts = recurring.some(n => n > 0) || extras.some(n => n > 0)
-  if (cash == null || !hasCosts) return { months: null, average, hasCosts }
+  // Explain the same calculation that produces the headline, including lumpy bills.
+  const summary = { average, hasCosts, income: sum(pay) / 1200, costs: sum(recurring) / 1200 }
+  if (cash == null || !hasCosts) return { ...summary, months: null, shortfall: null }
   let balance = cash
   for (let i = 0; i < horizon; i++) {
     const gap = gaps[i % 12] + (extras[i] ?? 0)
-    if (gap > balance) return { months: i + balance / gap, average, hasCosts }
+    if (gap > balance) return {
+      ...summary, months: i + balance / gap,
+      shortfall: { offset: i, opening: balance / 100, needed: gap / 100 },
+    }
     balance -= gap
   }
-  return { months: horizon, average, hasCosts }
+  return { ...summary, months: horizon, shortfall: null }
 }
 
 export function safetyNet(data: BudgetData, now = new Date()) {
@@ -74,6 +79,6 @@ export function safetyNet(data: BudgetData, now = new Date()) {
     const required = sum(essential.slice(0,months)) + sum(extras.slice(0,months))
     return { months, required: required / 100, gap: cash == null ? null : Math.max(0,required-cash) / 100 }
   })
-  return { accounts, bills, debt: debt / 100, extras: sum(extras) / 100, cash: cash == null ? null : cash / 100,
+  return { start: dates[0], accounts, bills, debt: debt / 100, extras: sum(extras) / 100, cash: cash == null ? null : cash / 100,
     normal: project(cash,regular,extras,zero), essentials: project(cash,essential,extras,zero), scenarios, targets }
 }

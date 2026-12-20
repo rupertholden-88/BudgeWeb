@@ -56,6 +56,6 @@ export default function AccountLandscape({ data }: { data: BudgetData }) {
       <button className="min-h-[44px] px-2 font-semibold disabled:opacity-50" disabled={current === points[range - 1]}
         onClick={() => setSelected(points[points.indexOf(current) + 1].month)}>Next →</button>
     </div>
-    <p className="text-caption text-muted">Monthly account balances exclude pensions and property.</p>
+    <p className="text-caption text-muted">Tap a month on the chart to see its balance. This line tracks savings and investments only. Gaps mean no balance was recorded.</p>
   </section>
 }
