@@ -11,7 +11,7 @@ const sample = (large) => {
   const category = (key, owner, type, label, rows) => ({ key, owner, type, label,
     items: rows.map(([label, amount, paymentDay], i) => ({ id: key+i, label, amount, priority:'NONE', paymentDay })) })
   return {
-    savedAt: now.toISOString(), nameNiamh:large ? 'Alexandra' : 'Alex', nameRupert:'Jamie', nameJoint:'Joint', spendHistory:[], debts:[],
+    savedAt: now.toISOString(), nameNiamh:large ? 'Alexandra' : 'Alex', nameRupert:'Jamie', nameJoint:'Joint', spendHistory:[], debts:[{id:'loan',type:'PERSONAL_LOAN',label:'Loan',owner:'JOINT',monthlyPayment:600,currentBalance:6000,interestRate:0,isZeroPercent:false}],
     categories: [
       category('a','NIAMH','INCOME','Income',[['Salary',large ? 1234567 : 3600]]),
       category('b','RUPERT','INCOME','Income',[['Salary',2800]]),
@@ -19,7 +19,7 @@ const sample = (large) => {
       category('s','JOINT','SAVINGS','Saving',[['Rainy day',1500]])],
     savingsHistory:[24320,19750,20500,17400,16000,14200].map((amount,i)=>({owner:'JOINT',date:month(i),
       assets:[{id:'cash',label:'Savings',type:'CASH',amount},{id:'shares',label:'Shares',type:'STOCKS_SHARES_ISA',amount:48000}]})),
-    properties:[{id:'house',label:'Home',owner:'JOINT',estimatedValue:large ? 12345678 : 112000}],
+    properties:[{id:'house',label:'Home',owner:'JOINT',estimatedValue:large ? 12345678 : 118000}],
   }
 }
 async function check(browser, engine, width, height, dark=false) {
@@ -81,10 +81,10 @@ async function check(browser, engine, width, height, dark=false) {
         // Check both sides of the printed ribbons, well clear of the blended centre.
         await drawing.tap({position:{x:bounds.width * 0.1, y:42}})
         await flow.locator('[aria-live]').getByText(/Salary/).first().waitFor()
-        assert.equal(await flow.getByRole('button',{name:/Alex/}).getAttribute('aria-pressed'),'true')
+        assert.equal(await flow.locator('details button').first().getAttribute('aria-pressed'),'true')
         await drawing.tap({position:{x:bounds.width * 0.9, y:32}})
         await flow.locator('[aria-live]').getByText(/Rent/).first().waitFor()
-        const expenses = flow.getByRole('button',{name:/Expenses/})
+        const expenses = flow.getByRole('button',{name:/Bills & living/})
         assert.equal(await expenses.getAttribute('aria-pressed'),'true')
         await expenses.press('Enter')
         assert.equal(await expenses.getAttribute('aria-pressed'),'false')

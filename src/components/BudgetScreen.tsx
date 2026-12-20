@@ -1213,6 +1213,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     />
   })()
 
+  const spending = useRef<HTMLDivElement>(null)
   const isEmpty = totals.totalInc === 0 && totals.totalExp === 0 && totals.totalSav === 0
 
   return (
@@ -1266,7 +1267,10 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         })}
       </div>
 
-      {!isEmpty && tab === 'ALL' && <MoneyFlow flow={moneyFlow(data)} />}
+      {!isEmpty && tab === 'ALL' && <MoneyFlow flow={moneyFlow(data)} onEdit={() => {
+        spending.current?.focus({ preventScroll: true })
+        spending.current?.scrollIntoView({ block: 'start' })
+      }} />}
 
       {/* lapsed renewals */}
       {!propertyId && lapsed.map(a => {
@@ -1335,7 +1339,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       </details>}
 
       </div>
-      <div className="min-w-0 lg:pt-1 lg:[&>div:first-child]:mt-0">
+      <div ref={spending} tabIndex={-1} className="min-w-0 lg:pt-1 lg:[&>div:first-child]:mt-0">
       {/* spending */}
       <SectionHead title="Spending" meta={<>{spendGroupCount} {spendGroupCount === 1 ? 'group' : 'groups'} · <b className="text-ink font-semibold"><Money value={spendTotal} /></b></>} />
       {oneOffsNow.length > 0 && (

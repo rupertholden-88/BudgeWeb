@@ -32,9 +32,9 @@ export function moneyFlow(data: BudgetData, now = new Date()) {
   if (net < 0) sources.push({ label: 'Shortfall', colour: 'neg', amount: -net, rows: [],
     note: 'Planned spending and saving exceed income by this amount. No extra funding is assumed.' })
   const uses: Stream[] = [
-    { label: 'Expenses', colour: 'spend', amount: sum(bills), rows: bills },
+    { label: 'Bills & living', colour: 'spend', amount: sum(bills), rows: bills },
     { label: 'One-offs', colour: 'warn', amount: sum(costs), rows: costs },
-    { label: 'Debts', colour: 'joint', amount: totals.totalDebt, rows: debts },
+    { label: 'Debt payments', colour: 'joint', amount: totals.totalDebt, rows: debts },
     { label: 'Savings', colour: 'save', amount: totals.totalSav, rows: savings },
     { label: 'Available', colour: 'free', amount: Math.max(0, net), rows: [],
       note: 'Household income left after planned spending, debt payments and savings.' },

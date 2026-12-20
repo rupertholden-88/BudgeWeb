@@ -676,3 +676,18 @@ main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); 
   .life-home .coast-art::after { background: linear-gradient(90deg, var(--life-sea), transparent 25%); }
   .life-home .coast-hero .setup-total { font-size: 4cqw; }
 }
+
+/* Ink colours shared by the money-flow ribbons and their legend. */
+:root {
+  --flow-niamh: #f38359;
+  --flow-rupert: #93c6dc;
+  --flow-spend: #054b47;
+  --flow-joint: #d3c5a9;
+  --flow-save: #9faf88;
+  --flow-free: #f7bd42;
+}
+[data-theme="dark"] {
+  --flow-spend: #4ab8ae;
+  --flow-save: #bbcc9d;
+}
+.edit-plan { background: #c1e0e6; color: #0c393a; }
