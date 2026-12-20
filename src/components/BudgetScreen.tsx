@@ -281,13 +281,14 @@ function SplitSheet({ budget, onClose }: { budget: BudgetHook; onClose: () => vo
           {['Equal', 'By income', 'Custom'][i]}
         </button>)}
     </div>
+    {mode === 'equal' && <p className="text-label">Each person covers half. If there’s an odd penny, {first} covers it.</p>}
     {mode === 'custom' && <label className="block text-label break-words">
       {first}’s percentage
       <input inputMode="numeric" className={inputClass + ' block w-full mt-2'} value={input} onChange={e => setInput(e.target.value)} aria-invalid={!valid} />
       <span className="block mt-2">{valid ? second + ' covers the remaining ' + (100 - Number(input)) + '%.' : 'Enter a whole percentage from 0 to 100.'}</span>
     </label>}
     {mode === 'income' && <p className="text-label">
-      Shares update with monthly take-home pay. {first} earns {transferMoney(totals.incN)} and {second} earns {transferMoney(totals.incR)}.
+      Your share of joint costs follows your share of combined take-home pay each month. {first} earns {transferMoney(totals.incN)} and {second} earns {transferMoney(totals.incR)}.
       {preview.fallback ? ' With no positive income, costs are split equally until pay is entered.' : ' Only positive income counts.'}
     </p>}
     {valid && <section aria-live="polite" className="rounded-2xl bg-fill p-4 my-4">
@@ -302,6 +303,7 @@ function SplitSheet({ budget, onClose }: { budget: BudgetHook; onClose: () => vo
       </div>)}
       <p className="text-caption text-muted">Transfers are calculated to the penny. Percentages are shown to two decimal places at most.</p>
     </section>}
+    <p className="life-note">Save split updates the plan for this month and future months. It won’t transfer money or change earlier months.</p>
     <button disabled={!valid} className="mt-4 w-full rounded-xl min-h-[48px] bg-ink text-on-ink font-semibold disabled:opacity-50" onClick={() => { budget.setJointSplit(rule); onClose() }}>Save split</button>
   </Sheet>
 }

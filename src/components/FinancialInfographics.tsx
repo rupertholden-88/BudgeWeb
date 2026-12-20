@@ -109,7 +109,13 @@ export function MoneyFlow({ flow, onEdit }: { flow: Flow; onEdit?: () => void })
       {onEdit && <button className="edit-plan mt-3 min-h-[50px] flex items-center justify-center gap-2 w-full rounded-xl font-semibold text-lead" onClick={onEdit}>
         <Pencil size={17} /> Edit budget
       </button>}
-      <p className="text-caption text-muted mt-3">Tap Income or a ribbon for details. Income is pooled. One-offs follow pay periods and exclude costs paid from savings.</p>
+      <p className="text-caption text-muted mt-3">Tap Income, a ribbon or a row to see the items behind it. Tap again to close.</p>
+      <details className="text-label">
+        <summary className="min-h-[44px] py-3 cursor-pointer font-semibold">How to read the flow</summary>
+        <p>Income enters on the left. Wider ribbons mean larger amounts. The middle pools the income, so following a colour across won’t tell you who pays a bill.</p>
+        <p>The right shows where you plan to put the money. Available is what remains after spending, debt payments and savings. A shortfall is the gap you still need to cover.</p>
+        <p>One-offs follow pay periods. Costs paid from savings stay out of this income plan. Choose a person above to see their own share.</p>
+      </details>
     </section>
   )
 }
@@ -123,6 +129,7 @@ export function YearAhead({ months }: { months: ReturnType<typeof yearAhead> }) 
     <section className="card p-4 mb-3">
       <h2 className="section-label m-0">Your year ahead</h2>
       <p className="text-label mt-1 text-muted">{full(months[0].start)} – {full(months[11].start)}</p>
+      <p className="life-note">Tap a month to view its events. The number is the event count. “Month” means the exact day is unknown.</p>
       <div className="grid grid-cols-6 gap-y-1">
         {months.map(m => (
           <button key={m.key} aria-label={`${full(m.start)}, ${m.events.length} events`}

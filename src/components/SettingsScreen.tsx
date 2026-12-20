@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import BudgeGuide from './BudgeGuide'
 import { Check, KeyRound, Plus } from 'lucide-react'
 import { useApiKey } from '@/hooks/useApiKey'
 import { NumberInput, MonthInput, inputClass } from './ui'
@@ -172,6 +173,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
   return (
     <div className="h-full overflow-y-auto px-5 pt-2 pb-[calc(32px+env(safe-area-inset-bottom))]">
       <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] mt-0 mb-4">Settings</h1>
+      <BudgeGuide />
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
 
       <div className="card py-1 px-4 mb-3">
@@ -180,7 +182,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         <NameRow label="Person 2" value={data.nameRupert} colorClass="bg-rupert" onSave={v => updateOwnerName('RUPERT', v)} />
         <NameRow label="Joint"    value={data.nameJoint}  colorClass="bg-joint"  onSave={v => updateOwnerName('JOINT', v)} />
         <p className="text-xs text-muted my-2">
-          These names appear throughout the app. Changes sync to all devices.
+          These names appear throughout Budge. Sign in to sync them across devices.
         </p>
       </div>
 
@@ -316,6 +318,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
 
       <div className="card py-1 px-4 mb-3">
         <div className="text-label font-semibold uppercase tracking-label text-muted py-2.5 pb-1">Export / Import</div>
+        <p className="life-note">Downloads contain private financial details. Keep the file secure. You can preview an upload before changing your budget.</p>
         <button
           onClick={handleExport}
           className="w-full mt-2 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] px-4 cursor-pointer text-[15px] font-semibold"
