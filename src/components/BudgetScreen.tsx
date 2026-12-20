@@ -5,7 +5,7 @@ import { moneyFlow } from '@/lib/infographics'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  JointSplit, jointTransfers, transferLabels, transferMoney, itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
+  isEssentialBill, JointSplit, jointTransfers, transferLabels, transferMoney, itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
   debtPayoff, isMortgage, propertySummaries, nextPayday, energySwitchReminders, householdCostSplit,
   OneOff, monthKey, PayPeriod, BudgetData, paydayFor, periodFor, upcomingRenewals,
 } from '@/lib/models'
@@ -507,6 +507,24 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
         <span className="suffix">{item.paymentMonths ? "per payment" : "a month"}</span>
       </label>
       {focus === 'amount' && <AutoFocus selector='input[aria-label^="Amount per "]' />}
+
+      {isExpense && (
+        <fieldset className="py-3 border-t border-line min-w-0">
+          <legend className="sr-only">Safety net</legend>
+          <p className="text-[15px] font-medium mb-2 mt-0">Would you keep paying this if income stopped?</p>
+          <div className="seg grid-cols-2" role="group" aria-label="Safety net priority">
+            {[true, false].map(essential => (
+              <button key={String(essential)} type="button" aria-pressed={isEssentialBill(item) === essential}
+                style={{ minHeight: 44 }} onClick={() => budget.setRunwayEssential(cat.key, item.id, essential)}>
+                {essential ? 'Essential' : 'Optional'}
+              </button>
+            ))}
+          </div>
+          <p className="life-note mt-2 mb-0" role="status">
+            {isEssentialBill(item) ? 'Included in essential costs in Insights.' : 'Excluded from essential costs in Insights.'} Either way, this bill stays in your budget.
+          </p>
+        </fieldset>
+      )}
 
       {isExpense && (
         <div className="py-3 border-t border-line">

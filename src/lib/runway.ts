@@ -1,4 +1,4 @@
-import { BudgetData, Owner, itemAmountForMonth, monthKey, periodFor } from './models'
+import { BudgetData, Owner, isEssentialBill, itemAmountForMonth, monthKey, periodFor } from './models'
 
 const pence = (value: number) => Math.round(value * 100)
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
@@ -39,7 +39,7 @@ export function safetyNet(data: BudgetData, now = new Date()) {
   const bills = data.categories.filter(c => c.type === 'EXPENSE').flatMap(c =>
     c.items.filter(item => item.amount > 0).map(item => ({
       item, key: c.key, group: c.label + ' · ' + ownerName(c.owner),
-      essential: item.runwayEssential ?? item.priority !== 'DISCRETIONARY',
+      essential: isEssentialBill(item),
     })))
   const debt = sum(data.debts.map(d => Math.max(0, pence(d.monthlyPayment))))
   const costs = (onlyEssential: boolean) => dates.map(date => debt + sum(bills.map(b =>
