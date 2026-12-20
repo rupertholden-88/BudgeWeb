@@ -10,7 +10,7 @@ function load(name) {
   return modules[name] = mod.exports
 }
 const { defaultBudgetData, calcTotals } = load('models')
-const { moneyFlow, cashReserve, runwayCosts, yearAhead } = load('infographics')
+const { moneyFlow, yearAhead } = load('infographics')
 const now = new Date(2026, 11, 12)
 const sum = rows => rows.reduce((a, b) => a + b.amount, 0)
 function budget() {
@@ -52,22 +52,81 @@ test('shortfalls balance both sides without increasing income', () => {
   assert.equal(moneyFlow(defaultBudgetData(), now).uses.length, 0)
 })
 
-test('runway includes debts and unknown priorities, supports temporary choices and skips one-offs', () => {
-  const flow = moneyFlow(budget(), now)
-  assert.equal(flow.outgoings, 650)
-  assert.equal(runwayCosts(flow, {}), 600)
-  assert.equal(runwayCosts(flow, { gym: true }), 650)
-  assert.equal(runwayCosts(flow, { rent: false }), 100)
-  assert.equal(runwayCosts(flow, {}), 600)
-})
-
-test('cash reserves distinguish missing balances from zero and exclude restricted assets', () => {
+const { safetyNet, horizon } = load('runway')
+function fixture(cash = 24000) {
   const data = budget()
-  data.savingsHistory = [{ date: '2026-12-01', assets: ['CASH','CASH_ISA','SAVINGS_ACCOUNT','PENSION','JUNIOR_ISA','CRYPTO','STOCKS_SHARES_ISA','LIFETIME_ISA'].map(type => ({type, amount: 50})) }]
-  assert.equal(cashReserve(data, '2026-12'), 150)
-  assert.equal(cashReserve(data, '2027-01'), null)
-  data.savingsHistory[0].assets = [{type: 'CASH', amount: 0}]
-  assert.equal(cashReserve(data, '2026-12'), 0)
+  data.categories = [
+    { key:'bills', owner:'JOINT', type:'EXPENSE', items:[
+      {id:'rent', label:'Rent', amount:2000, priority:'NONE'},
+      {id:'travel', label:'Travel', amount:1500, priority:'DISCRETIONARY'},
+    ] },
+    { key:'pay', owner:'NIAMH', type:'INCOME', items:[{amount:1500}] },
+    { key:'pay2', owner:'RUPERT', type:'INCOME', items:[{amount:3000}] },
+    { key:'save', owner:'JOINT', type:'SAVINGS', items:[{amount:900}] },
+  ]
+  data.oneOffs = []
+  data.debts = [{owner:'JOINT',monthlyPayment:500}]
+  data.savingsHistory = [{date:'2026-12-01',owner:'JOINT',assets:[{id:'a',label:'Cash',type:'CASH',amount:cash}]}]
+  return data
+}
+
+test('projects usual, essential and single-income cover with debt and without savings contributions', () => {
+  const plan = safetyNet(fixture(),now)
+  assert.equal(plan.normal.months,6)
+  assert.equal(plan.essentials.months,9.6)
+  assert.equal(plan.scenarios[0].months,24)
+  assert.equal(plan.scenarios[1].months,horizon)
+  assert.deepEqual(plan.targets.map(t=>t.gap),[0,0,6000])
+})
+test('selection overrides persist without changing the main budget, including unclassified costs', () => {
+  const b = fixture()
+  const items = b.categories[0].items
+  items[0].runwayEssential = false
+  items[1].runwayEssential = true
+  const restored = JSON.parse(JSON.stringify(b))
+  assert.equal(safetyNet(restored,now).essentials.average,2000)
+  assert.equal(safetyNet(restored,now).normal.average,4000)
+  assert.equal(calcTotals(restored,{now}).totalExp,4000)
+})
+test('a February bill affects the third month, repeats next year and an unpaid one-off only counts once', () => {
+  const data = fixture(6000)
+  data.categories[0].items[0].paymentMonths = [2]
+  data.oneOffs = [{month:'2027-01',owner:'JOINT',amount:500},{month:'2026-12',owner:'JOINT',amount:500,done:true}]
+  const plan = safetyNet(data,now)
+  assert.equal(plan.targets[0].required,4000)
+  assert.equal(plan.targets[2].required,8500)
+  assert.equal(plan.essentials.months,7)
+  data.savingsHistory[0].assets[0].amount=10750
+  assert.equal(safetyNet(data,now).essentials.months,14.5)
+})
+test('scheduled income cannot cover earlier shortfalls', () => {
+  const data = fixture(1000)
+  data.categories[2].items[0].paymentMonths = [1]
+  assert.equal(safetyNet(data,now).scenarios[1].months,0.4)
+})
+test('only linked excluded money offsets outstanding costs and is used once in date order', () => {
+  const data = fixture(1000)
+  data.savingsHistory[0].assets[0].excludeFromRunway=true
+  const cost = {amount:700,fromSavings:true,owner:'JOINT',savingsFrom:{owner:'JOINT',label:'Cash'}}
+  data.oneOffs = [{...cost,month:'2027-03'},{...cost,month:'2026-12'}]
+  const plan = safetyNet(data,now)
+  assert.equal(plan.cash,0)
+  assert.equal(plan.extras,400)
+  assert.equal(plan.targets[0].required,7500)
+  assert.equal(plan.targets[1].required,15400)
+})
+test('cash reserves distinguish missing balances from zero and exclude restricted assets', () => {
+  const data = fixture()
+  data.savingsHistory[0].assets = ['CASH','CASH_ISA','SAVINGS_ACCOUNT','PENSION','JUNIOR_ISA','CRYPTO','STOCKS_SHARES_ISA','LIFETIME_ISA'].map(type => ({type, amount: 50}))
+  assert.equal(safetyNet(data,now).cash,150)
+  assert.equal(safetyNet(data,new Date(2027,0,1)).cash,null)
+  data.savingsHistory[0].assets = [{type:'CASH',amount:0}]
+  assert.equal(safetyNet(data,now).essentials.months,0)
+  data.savingsHistory[0].assets = [{type:'CASH',amount:40},{type:'CASH',amount:-20,excludeFromRunway:true}]
+  assert.equal(safetyNet(data,now).cash,20)
+  data.categories = []
+  data.debts = []
+  assert.equal(safetyNet(data,now).essentials.months,null)
 })
 
 test('the calendar rolls across years, handles short months and separates estimates from recorded dates', () => {
@@ -121,8 +180,14 @@ test('interactive graphics render labelled controls and keep small flow targets 
   const calendar = render(views.YearAhead, { months: yearAhead(b, now) })
   assert.equal((calendar.match(/aria-label=/g) || []).length, 12)
   assert.match(calendar, /December 2026, 2 events/)
-  const comparison = render(views.RunwayComparison, { flow, cash: 3900 })
-  assert.match(comparison, /6.0 months/)
-  assert.match(comparison, /6.5 months/)
-  assert.equal((comparison.match(/type="checkbox"/g) || []).length, 2)
+  const net = {}
+  const ui = ts.transpileModule(fs.readFileSync('src/components/SafetyNet.tsx','utf8'), {compilerOptions:{
+    module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020, jsx:ts.JsxEmit.ReactJSX,
+  }}).outputText
+  new Function('exports','require',ui)(net, name=>name.startsWith('@/lib/') ? load(name.slice(6)) : require(name))
+  const comparison = render(net.default, { budget:{}, plan:safetyNet(fixture(),now) })
+  assert.match(comparison, /9.6 months/)
+  assert.match(comparison, /6.0 mo/)
+  assert.match(comparison, /£6,000 to go/)
+  assert.equal((comparison.match(/type="checkbox"/g) || []).length, 3)
 })

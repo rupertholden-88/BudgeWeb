@@ -132,6 +132,21 @@ async function check(browser, engine, width, height, dark=false) {
         await page.getByText('£196',{exact:true}).first().waitFor()
       }
       if (screen === 'Insights' && (width === 393 || width === 430)) {
+        const net = page.getByRole('region',{name:'Your safety net'})
+        await net.getByText('6.7 months',{exact:true}).waitFor()
+        await net.getByText('Review essential costs').tap()
+        await net.getByRole('checkbox',{name:/Groceries/}).tap()
+        await net.getByText('8.3 months',{exact:true}).waitFor()
+        await net.getByText('Choose accessible savings').tap()
+        await net.getByRole('checkbox',{name:/Savings/}).tap()
+        await net.getByText('0.0 months',{exact:true}).waitFor()
+        await tap('Home')
+        await page.locator('.life-home').waitFor()
+        await tap('Insights')
+        await net.getByText('0.0 months',{exact:true}).waitFor()
+        await net.getByText('Choose accessible savings').tap()
+        await net.getByRole('checkbox',{name:/Savings/}).tap()
+        await net.getByText('8.3 months',{exact:true}).waitFor()
         await page.getByRole('region',{name:'Joint account history'}).getByText(/Alex £3,069.60 · Jamie £2,046.40/).waitFor()
       }
       if (screen === 'Wealth' && width === 393) {

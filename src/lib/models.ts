@@ -22,7 +22,9 @@ export interface LineItem { id: string; label: string; amount: number; priority:
   /** Full amount is charged only in these calendar months (1–12). Absent means every month. */
   paymentMonths?: number[]
   /** Optional day of the month the bill is charged. */
-  paymentDay?: number }
+  paymentDay?: number
+  /** Explicit safety-net setting, otherwise use spending priority. */
+  runwayEssential?: boolean }
 export const PAYMENT_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** Calendar-month cash cost: never spread an infrequent bill across the year. */
@@ -49,6 +51,7 @@ export interface Category { key: string; owner: Owner; type: EntryType; label: s
  * that never included them.
  */
 export interface Asset {
+  excludeFromRunway?: boolean
   id: string; type: AssetType; label: string; amount: number; interestRate?: number; institution?: string; monthlyContribution?: number; employerContribution?: number
   /** Earlier names of this pension, used to join its monthly history after renaming. */
   pensionHistoryNames?: string[]
