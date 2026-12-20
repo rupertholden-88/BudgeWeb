@@ -167,7 +167,24 @@ export default function HomePage() {
     </div>
   )
 
-  if (needsSetup) {
+  const status = budget.saveStatus
+  const saveNotice = status !== 'idle' && (
+    <div role="status" className="shrink-0 px-4 text-center text-caption text-ink-2">
+      {status === 'synced' && 'Synced'}
+      {status === 'local' && 'Saved on this device'}
+      {status === 'conflict' && 'The cloud budget differs. Your edits haven’t synced. '}
+      {status === 'failed' && 'Couldn’t sync. '}
+      {status === 'unsaved' && 'Couldn’t save on this device. '}
+      {['conflict', 'failed', 'unsaved'].includes(status) && (
+        <button className="underline min-h-[44px] px-2" onClick={budget.retrySave}>Retry</button>
+      )}
+      {status === 'conflict' && (
+        <button className="underline min-h-[44px] px-2" onClick={budget.loadCloudCopy}>Use cloud copy</button>
+      )}
+    </div>
+  )
+
+  if (needsSetup && !['conflict', 'failed', 'unsaved'].includes(status)) {
     return (
       <SetupScreen
         onDone={() => setSetupDone(true)}
@@ -276,6 +293,7 @@ export default function HomePage() {
           </div>
         </header>
 
+        {saveNotice}
         {mortgageId && <MortgagePlanner key={mortgageId} budget={budget} debtId={mortgageId} onClose={() => setMortgageId(null)} />}
 
         <main
