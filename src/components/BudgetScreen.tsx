@@ -811,9 +811,12 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
     : { now: 'This month', next: 'Next month', later: 'Later' }
   const amount = d.amount || 0
   const who = ownerName(d.owner)
-  const payHint = d.fromSavings
+  const debit = data.oneOffs?.find(o => o.id === initial.id)?.savingsDebit
+  const payHint = d.done && d.fromSavings
+    ? debit ? <>Deducted {fmt(debit.amount)} from {debit.label}.</> : 'No deduction was recorded. Undo will only clear the paid status. Check the pot balance manually.'
+    : d.fromSavings
     ? d.savingsFrom
-      ? <>Won’t change the budget. When you mark it paid, {fmt(amount)} comes off {d.savingsFrom.label}.</>
+      ? <>Won’t change the budget. When you mark it paid, up to {fmt(amount)} comes off {d.savingsFrom.label}.</>
       : 'Won’t change the budget. Add your savings on Wealth and it can come off the right pot when it’s paid.'
     : d.owner === 'JOINT'
       ? due === 'now' && d.topUp ? `You each top up ${fmt(amount / 2)}.` : `Adds ${fmt(amount / 2)} each to that period’s joint requirement.`
@@ -1255,7 +1258,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       <p className="text-[15px] text-muted m-0 mt-0.5 num">{timing}{asOf}</p>
 
       {/* owner filter */}
-      <div className="seg mt-4" style={{ gridTemplateColumns: '.75fr 1.3fr 1.3fr 1fr' }} role="group" aria-label="Show money for">
+      <div className={`seg people-filter mt-4 ${(['NIAMH','RUPERT','JOINT'] as const).some(t => ownerName(t).length > 8) ? 'long-names' : ''}`} role="group" aria-label="Show money for">
         {(['ALL', 'NIAMH', 'RUPERT', 'JOINT'] as const).map(t => {
           const name = t === 'ALL' ? 'All' : ownerName(t)
           return (

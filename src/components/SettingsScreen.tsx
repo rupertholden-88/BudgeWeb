@@ -72,7 +72,7 @@ function ChildName({ value, placeholder, onSave }: { value: string; placeholder:
 }
 
 export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook; onToast?: (msg: string) => void }) {
-  const { data, user, updateOwnerName, getJsonString, importFromJson, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant, updateGrossIncome, updatePayday } = budget
+  const { data, user, updateOwnerName, getJsonString, previewBackup, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant, updateGrossIncome, updatePayday } = budget
   const [importText, setImportText] = useState('')
   const [importResult, setImportResult] = useState<{ ok: boolean; text: string } | null>(null)
   const [darkMode, setDarkMode] = useState(false)
@@ -127,10 +127,23 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
     localStorage.setItem('budge-dark-mode', String(next))
   }
 
-  const handleImport = () => {
-    const result = importFromJson(importText)
-    setImportResult({ ok: result.ok, text: result.message })
-    if (result.ok) setImportText('')
+  const [preview, setPreview] = useState<ReturnType<typeof previewBackup> | null>(null)
+  const showPreview = (text?: string) => {
+    setImportResult(null)
+    setPreview(null)
+    try { setPreview(previewBackup(text)) }
+    catch (error) { setImportResult({ ok: false, text: error instanceof Error ? error.message : 'Couldn’t read the backup.' }) }
+  }
+  const applyPreview = () => {
+    if (!preview) return
+    try {
+      preview.apply()
+      setImportText('')
+      setImportResult({ ok: true, text: 'Budget updated. The previous version is available on this device until the next import, restore or sign-out.' })
+    } catch (error) {
+      setImportResult({ ok: false, text: error instanceof Error ? error.message : 'Couldn’t restore this backup.' })
+    }
+    setPreview(null)
   }
 
   const handleExport = () => {
@@ -149,11 +162,9 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = (ev) => {
-      const text = ev.target?.result as string
-      const result = importFromJson(text)
-      setImportResult({ ok: result.ok, text: result.message })
-    }
+    setPreview(null)
+    reader.onload = () => showPreview(String(reader.result))
+    reader.onerror = () => setImportResult({ ok: false, text: 'Couldn’t read the selected file.' })
     reader.readAsText(file)
     e.target.value = ''
   }
@@ -321,18 +332,32 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
           <div className="text-label text-muted mb-1.5">Or paste a backup here</div>
           <textarea
             value={importText}
-            onChange={e => setImportText(e.target.value)}
+            aria-label="Paste backup text" onChange={e => { setImportText(e.target.value); setPreview(null) }}
             placeholder="Paste backup text"
             className={`${inputClass} w-full h-24 resize-y py-2.5 text-[14px]`}
           />
           <button
-            onClick={handleImport}
+            onClick={() => showPreview(importText)}
             disabled={!importText.trim()}
             className={`w-full mt-2 border-0 rounded-xl min-h-[48px] px-4 text-[15px] font-semibold text-on-ink ${importText.trim() ? 'bg-ink cursor-pointer' : 'bg-fill-2 text-muted cursor-default'}`}
           >
-            Import from text
+            Preview backup
           </button>
         </div>
+        <button className="w-full min-h-[44px] text-label underline" onClick={() => showPreview()}>Review previous version</button>
+        {preview && <section aria-label="Backup preview" aria-live="polite" className="bg-fill rounded-xl p-3 mb-3">
+          <h2 className="text-body font-semibold">{preview.restoring ? 'Restore previous version' : 'Review backup'}</h2>
+          <p className="text-label my-2">{preview.restoring ? 'Restore the entire saved copy.' : 'Replace the budget and settings. Keep existing history and payslips on matching items where the backup has no record for that month.'}</p>
+          <table className="w-full text-label num">
+            <thead><tr><th className="text-left">Records</th><th>Now</th><th>After</th></tr></thead>
+            <tbody>{(['categories', 'debts', 'properties', 'oneOffs', 'savingsHistory', 'spendHistory'] as const).map((key, i) =>
+              <tr key={key}><th className="text-left font-normal">{['Categories', 'Debts', 'Properties', 'One-offs', 'Savings history', 'Spending history'][i]}</th>
+                <td className="text-center">{preview.before[key]?.length ?? 0}</td><td className="text-center">{preview.after[key]?.length ?? 0}</td></tr>)}</tbody>
+          </table>
+          <p className="text-label my-2">The current budget will become your only recovery copy on this device. Signing out clears it.{user && ' Changes will sync to your account.'}</p>
+          <button onClick={applyPreview} className="w-full min-h-[48px] rounded-xl bg-ink text-on-ink font-semibold">{preview.restoring ? 'Restore this version' : 'Import this backup'}</button>
+          <button className="w-full min-h-[44px]" onClick={() => setPreview(null)}>Cancel</button>
+        </section>}
         {importResult && (
           <div role="status" className={`mt-2 text-body px-2.5 py-1.5 rounded-lg ${importResult.ok ? 'text-positive bg-income-bg' : 'text-negative bg-expense-bg'}`}>
             {importResult.text}

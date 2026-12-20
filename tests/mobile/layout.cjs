@@ -50,11 +50,16 @@ async function check(browser, engine, width, height, dark=false) {
     const tap = async label => nav.getByRole('button',{name:label,exact:true}).tap()
     for (const screen of screens) {
       await tap(screen)
-      await page.locator('main h1').first().waitFor()
+      // A tap can return while the previous heading is still mounted in WebKit.
+      await nav.getByRole('button', {name:screen, exact:true}).and(page.locator('[aria-current="page"]')).waitFor()
+      const heading = page.locator('main h1').first()
+      await heading.waitFor()
+      if (screen !== 'Home') assert.match(await heading.innerText(), new RegExp(screen,'i'))
       await page.evaluate(()=>document.fonts.ready)
       await page.evaluate(() => Promise.all(document.getAnimations().filter(a =>
         a.effect.getTiming().iterations === 1).map(a => a.finished.catch(()=>{}))))
-      await page.waitForTimeout(200)
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('main .screen-enter')).opacity === '1')
+      await page.waitForTimeout(250)
       const id = [engine,width,dark?'dark':'light',screen].join('-')
       if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+id+'.png',scale:'css'})
       const issues = await page.evaluate(() => Array.from(document.querySelectorAll('main, main .overflow-y-auto, main h1, .life-total, .life-row, nav'))
@@ -114,6 +119,32 @@ async function check(browser, engine, width, height, dark=false) {
       }
       const box = await nav.boundingBox()
       assert.ok(box && box.y+box.height <= height+1, id)
+    }
+    if (width === 393) {
+      const button = name => page.getByRole('button', { name, exact:true })
+      const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('budge-data')))
+      await button('Settings').tap()
+      const paste = page.getByRole('textbox', {name:'Paste backup text'})
+      await paste.fill('{"categories":[{}]}')
+      await button('Preview backup').tap()
+      await page.getByText(/Invalid backup/).first().waitFor()
+      const previous = await read()
+      const incoming = {...previous, nameJoint:'Test household', debts:[]}
+      await paste.fill(JSON.stringify(incoming))
+      await button('Preview backup').tap()
+      await button('Import this backup').waitFor()
+      assert.deepEqual(await read(), previous)
+      await button('Cancel').tap()
+      assert.deepEqual(await read(), previous)
+      await page.locator('input[type=file][accept=".json"]').setInputFiles({
+        name:'backup.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(incoming)),
+      })
+      await button('Import this backup').tap()
+      assert.equal((await read()).debts.length,0)
+      await button('Review previous version').tap()
+      await button('Restore this version').tap()
+      assert.deepEqual((await read()).debts,previous.debts)
+      assert.equal((await read()).nameJoint,previous.nameJoint)
     }
     assert.deepEqual(errors,[])
     console.log(engine,width,height,dark?'dark':'light','complete')
