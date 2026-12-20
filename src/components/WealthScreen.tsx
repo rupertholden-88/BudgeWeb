@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Landmark, PiggyBank, Home, CreditCard, Wallet } from 'lucide-react'
+import { ChevronRight, PiggyBank, Home, CreditCard, Wallet } from 'lucide-react'
 import { fmt, fmtBudget, monthKey, netWorth } from '@/lib/models'
+import AccountLandscape from './AccountLandscape'
 import SavingsScreen from './SavingsScreen'
 import DebtsScreen from './DebtsScreen'
 import SubTabs from './SubTabs'
@@ -107,16 +108,22 @@ export default function WealthScreen({ budget, onOpenAdvisor, focusSection, onSe
       {TABS.filter(section => section.value !== tab).map(section => <div key={section.value} hidden role="tabpanel" id={`wealth-panel-${section.value}`} aria-labelledby={`wealth-tab-${section.value}`} />)}
       <div role="tabpanel" id={`wealth-panel-${tab}`} aria-labelledby={`wealth-tab-${tab}`} tabIndex={0} className="outline-none min-h-full">
         {ready && tab === 'overview' && <div className="px-5 pt-5 pb-[calc(32px+env(safe-area-inset-bottom))]">
-          <section className="card p-5 mb-5">
-            <div className="flex items-center gap-2 text-label text-muted"><Landmark size={17} /> Your net worth</div>
-            <div className="text-[38px] leading-tight font-semibold tracking-tight num mt-2">{hasRecords ? fmt(worth.total) : '—'}</div>
-            <p className="text-label text-muted mt-2 mb-0">{hasRecords ? 'Accounts, pensions and property, less everything owed.' : 'Add your balances to build a clear picture of what you own and owe.'}</p>
-          </section>
-          <div className="card px-4 mb-5">{categories.map(category => <button key={category.section} onClick={() => selectTab(category.section)} className="w-full flex items-center gap-3 text-left min-h-[70px] py-3 border-b border-line last:border-0 cursor-pointer">
-            <category.icon size={20} className="text-muted shrink-0" />
-            <span className="flex-1 min-w-0 text-[15px] font-medium">{category.label}</span>
-            <span className="num font-semibold text-[16px] shrink-0">{hasRecords ? fmt(category.value) : 'Add'}</span><ChevronRight size={17} className="text-muted shrink-0" />
-          </button>)}</div>
+          <div className="lg:grid lg:grid-cols-2 lg:gap-10 mb-5">
+            <section>
+              <p className="m-0 text-lead">Net worth</p>
+              <div className={Math.abs(worth.total) >= 999999.5 ? "life-total large-worth" : "life-total"}>{hasRecords ? fmt(worth.total) : '—'}</div>
+              <p className="text-label text-muted mt-1 mb-0">{hasRecords ? 'Accounts, pensions and property, less everything owed.' : 'Add your balances to see what you own and owe.'}</p>
+              <AccountLandscape data={data} />
+            </section>
+            <div className="mt-4 lg:mt-0">
+              <h2 className="life-title">Your accounts</h2>
+              {categories.map(category => <button key={category.section} onClick={() => selectTab(category.section)} className="life-row">
+                <span className="life-icon"><category.icon size={20} /></span>
+                <span className="flex-1 min-w-0">{category.label}</span>
+                <span className="life-value">{hasRecords ? fmt(category.value) : 'Add'}</span><ChevronRight size={16} />
+              </button>)}
+            </div>
+          </div>
           <section className="mb-5" aria-label="Mortgage overview">
             <div className="flex justify-between items-center mb-2"><h2 className="text-[20px] font-semibold m-0">Mortgages</h2><button onClick={() => selectTab('borrowing')} className="min-h-[44px] text-label text-ink-2 cursor-pointer">View borrowing <ChevronRight size={15} className="inline" /></button></div>
             {mortgages.length === 0 ? <button onClick={() => selectTab('borrowing')} className="card p-4 w-full flex items-center gap-3 text-left cursor-pointer"><Home size={20} className="text-muted" /><span className="flex-1 text-[15px]">Add a mortgage to track its payment and deal end.</span><ChevronRight size={18} className="text-muted" /></button> : mortgages.map(debt => <button key={debt.id} onClick={() => onOpenMortgage(debt.id)} className="card p-4 w-full mb-2 flex items-center gap-3 text-left cursor-pointer">

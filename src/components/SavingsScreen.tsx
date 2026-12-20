@@ -364,6 +364,7 @@ export default function SavingsScreen({ budget, onOpenAdvisor, focusPropertyId, 
 
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
       {section === 'accounts' && <>
+      <div className="chapter-art woodland" aria-hidden="true" />
       <div className="flex items-baseline justify-between gap-3 mb-4">
         <div><h2 className="text-[22px] leading-7 font-semibold tracking-tight m-0">Cash, savings & investments</h2><p className="text-label text-muted mt-1 mb-0">Your accounts and current balances.</p></div>
       </div>
@@ -415,6 +416,7 @@ export default function SavingsScreen({ budget, onOpenAdvisor, focusPropertyId, 
 
       {/* Pensions section */}
       {section === 'pensions' && <div>
+        <div className="chapter-art sunrise" aria-hidden="true" />
         <div className="flex justify-between items-baseline mb-1">
           <h2 className="font-serif text-xl m-0 text-pension">Pensions</h2>
           <div className={`text-lg font-bold tabular-nums ${totalPensions > 0 ? 'text-pension' : 'text-muted'}`}>
