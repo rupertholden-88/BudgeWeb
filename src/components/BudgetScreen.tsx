@@ -355,8 +355,10 @@ function AutoFocus({ selector }: { selector: string }) {
   useEffect(() => {
     const t = setTimeout(() => {
       const el = document.querySelector<HTMLInputElement>(selector)
-      el?.focus()
-      if (el && el.type !== 'date') el.select?.()
+      // A tap during the opening animation has already placed the caret.
+      if (!el || document.activeElement !== el.closest('[role="dialog"]')) return
+      el.focus()
+      if (el.type === 'text') el.setSelectionRange(el.value.length, el.value.length)
     }, 200)
     return () => clearTimeout(t)
   }, [selector])
