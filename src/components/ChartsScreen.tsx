@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { localDate } from '@/lib/mortgage'
-import { itemAmountForMonth, fmt, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
+import { transferLabels, transferMoney, jointTransfers, itemAmountForMonth, fmt, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
 import { buildFinancialSummary, hashSummary } from '@/lib/financialSummary'
 import { householdPayslipTimeline } from '@/lib/payslipHistory'
 import { useApiKey } from '@/hooks/useApiKey'
@@ -452,14 +452,13 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   const fairShare = useMemo(() => {
     const split = householdCostSplit(data, totals)
     if (split.householdTotal <= 0 || totals.incN <= 0 || totals.incR <= 0) return null
-    const shareN = totals.incN / (totals.incN + totals.incR)
+    const byIncome = jointTransfers(split.jointPot, totals.incN, totals.incR, { mode: 'income' })
     return {
       ...split,
       currentPctN: (split.contributionN / totals.incN) * 100,
       currentPctR: (split.contributionR / totals.incR) * 100,
-      fairN: split.householdTotal * shareN,
-      fairR: split.householdTotal * (1 - shareN),
-      fairPct: shareN * 100,
+      fairN: byIncome.first + split.sharedByN,
+      fairR: byIncome.second + split.sharedByR,
     }
   }, [data, totals])
 
@@ -657,20 +656,18 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
       {fairShare && (
         <SectionCard
           title="Fair share"
-          sub={fairShare.sharedByN + fairShare.sharedByR > 0
-            ? `${fmt(fairShare.householdTotal)} of household costs — the joint pot split evenly, plus what each of you covers alone`
-            : `Splitting ${fmt(fairShare.householdTotal)} of joint costs down the middle`}
+          sub={`${fmt(fairShare.householdTotal)} in shared costs, including bills paid directly`}
           icon={<Scale size={14} />}
         >
           <ul className="m-0 mb-3 pl-0 list-none space-y-1 text-label text-muted leading-snug">
-            <li><span className="pill pill-joint mr-1">Joint</span> costs in the joint column are split 50/50.</li>
+            <li><span className="pill pill-joint mr-1">Joint</span> transfers · {transferLabels(data, totals.joint)}.</li>
             <li><span className="pill pill-joint mr-1">Household cost</span> bills one of you pays alone for both of you (like a mortgage) count fully to whoever pays them.</li>
             <li>Everything else in your own column is personal spending and isn&apos;t counted here.</li>
           </ul>
           <div className="space-y-3">
             {[
-              { name: n1, pct: fairShare.currentPctN, paid: fairShare.contributionN, extra: fairShare.sharedByN, cls: 'bg-niamh' },
-              { name: n2, pct: fairShare.currentPctR, paid: fairShare.contributionR, extra: fairShare.sharedByR, cls: 'bg-rupert' },
+              { name: n1, joint: totals.joint.first, pct: fairShare.currentPctN, paid: fairShare.contributionN, extra: fairShare.sharedByN, cls: 'bg-niamh' },
+              { name: n2, joint: totals.joint.second, pct: fairShare.currentPctR, paid: fairShare.contributionR, extra: fairShare.sharedByR, cls: 'bg-rupert' },
             ].map(p => (
               <div key={p.name}>
                 <div className="flex justify-between items-baseline mb-1 gap-2">
@@ -684,17 +681,17 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
                 </div>
                 {p.extra > 0 && (
                   <div className="text-caption text-muted mt-1">
-                    {fmt(fairShare.jointPot / 2)} of the joint pot + {fmt(p.extra)} paid alone
+                    {transferMoney(p.joint)} of the joint pot + {fmt(p.extra)} paid alone
                   </div>
                 )}
               </div>
             ))}
           </div>
 
-          {Math.abs(fairShare.currentPctN - fairShare.currentPctR) > 2 && (
+          {fairShare.jointPot > 0 && data.jointSplit?.mode !== 'income' && Math.abs(fairShare.fairN - fairShare.contributionN) > 0.005 && (
             <div className="mt-3 pt-3 border-t border-border">
               <div className="text-label text-muted mb-2">
-                Split by income instead ({fairShare.fairPct.toFixed(0)}/{(100 - fairShare.fairPct).toFixed(0)}), each would cover:
+                With joint transfers split by income and direct bills unchanged, each would cover
               </div>
               <div className="flex gap-3">
                 <div className="flex-1">

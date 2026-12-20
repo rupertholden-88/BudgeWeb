@@ -5,7 +5,7 @@ import { moneyFlow } from '@/lib/infographics'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
+  JointSplit, jointTransfers, transferLabels, transferMoney, itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
   debtPayoff, isMortgage, propertySummaries, nextPayday, energySwitchReminders, householdCostSplit,
   OneOff, monthKey, PayPeriod, BudgetData, paydayFor, periodFor, upcomingRenewals,
 } from '@/lib/models'
@@ -58,7 +58,7 @@ interface Segment { label: string; value: number; color: string }
  * The top card: one headline figure, a bar showing what it's made of, an
  * optional note, and an optional quieter second figure underneath.
  */
-export interface TopUp { id: string; label: string; each: number; done: boolean }
+export interface TopUp { id: string; label: string; shares: string; done: boolean }
 
 function Hero({ label, value, suffix, negative, headNote, pair, segments, legendEnd, topUps, onTopUp, note, secondary }: {
   label: string; value: number; suffix?: string; negative?: boolean
@@ -80,7 +80,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
     <section className="panel hero p-5 mt-3.5" aria-label={label}>
       <div className="text-label font-medium text-muted">{label}</div>
       <div className={`figure mt-2 flex items-baseline flex-wrap gap-x-2 text-[44px] leading-none font-bold tracking-[-0.02em] ${negative ? 'text-neg' : 'text-ink'}`}>
-        <Money value={value} />
+        {pair ? transferMoney(value) : <Money value={value} />}
         {suffix && <span className="text-[17px] font-medium tracking-normal text-muted">{suffix}</span>}
       </div>
       {headNote && <div className="text-label text-muted mt-2">{headNote}</div>}
@@ -88,8 +88,8 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
         <div className="grid grid-cols-2 gap-3 mt-3">
           {pair.map(p => (
             <div key={p.owner} className="min-w-0">
-              <div className="flex items-center gap-1.5 text-label text-muted truncate"><OwnerDot owner={p.owner} label={p.label} />{p.label}</div>
-              <div className="figure text-[28px] leading-8 font-semibold tracking-[-0.01em] mt-1"><Money value={p.value} /></div>
+              <div className="flex items-center gap-1.5 text-label text-muted break-all"><OwnerDot owner={p.owner} label={p.label} />{p.label}</div>
+              <div className="figure break-words text-[clamp(18px,5vw,26px)] leading-8 font-semibold tracking-[-0.01em] mt-1">{transferMoney(p.value)}</div>
             </div>
           ))}
         </div>
@@ -116,7 +116,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
           </div>
         </>
       )}
-      <p className="text-caption text-muted mt-2 mb-0">Amounts rounded up to whole pounds.</p>
+      <p className="text-caption text-muted mt-2 mb-0">{pair ? 'Transfers shown to the penny. Categories round up to whole pounds.' : 'Amounts rounded up to whole pounds.'}</p>
       {topUps && topUps.length > 0 && <p className="text-caption text-muted mt-3 mb-0">Top-ups below are already included in this month’s total.</p>}
       {topUps && topUps.length > 0 && topUps.map(t => (
         <div key={t.id} className="flex items-center gap-3 mt-3.5 pt-3 border-t border-line">
@@ -124,7 +124,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
             ? <Check size={16} className="text-pos shrink-0" aria-hidden="true" />
             : <span className="w-2 h-2 rounded-full shrink-0 bg-warn" aria-hidden="true" />}
           <span className={`flex-1 min-w-0 text-label ${t.done ? 'text-muted' : 'text-ink'}`}>
-            {t.done ? 'Topped up' : <>Top up <b className="font-semibold num">{fmt(t.each)}</b> each</>} for {t.label}
+            {t.done ? 'Topped up' : <>Top up <b className="font-semibold num">{t.shares}</b></>} for {t.label}
           </span>
           <button
             onClick={() => onTopUp?.(t.id, !t.done)}
@@ -261,6 +261,49 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       <span className="absolute top-[2px] w-[27px] h-[27px] rounded-full bg-panel shadow" style={{ left: checked ? 22 : 2 }} />
     </button>
   )
+}
+
+function SplitSheet({ budget, onClose }: { budget: BudgetHook; onClose: () => void }) {
+  const { data, totals } = budget
+  const [mode, setMode] = useState<JointSplit['mode']>(data.jointSplit?.mode ?? 'equal')
+  const [input, setInput] = useState(String(data.jointSplit?.mode === 'custom' ? data.jointSplit.firstPercent : 50))
+  const first = data.nameNiamh || 'Person 1'
+  const second = data.nameRupert || 'Person 2'
+  const valid = mode !== 'custom' || (/^\d{1,3}$/.test(input) && Number(input) <= 100)
+  const rule: JointSplit = mode === 'custom' ? { mode, firstPercent: Number(input) } : { mode }
+  const amount = totals.expJoint + totals.savJoint + totals.debtJoint
+  const preview = jointTransfers(amount, totals.incN, totals.incR, rule)
+  return <Sheet title="Joint contributions" onClose={onClose}>
+    <p className="text-label text-muted">Split joint bills, debt payments, savings and one-offs funded from income. Costs paid directly stay with the person paying.</p>
+    <div role="group" aria-label="Split method" className="seg grid-cols-3 my-4">
+      {(['equal', 'income', 'custom'] as const).map((option, i) =>
+        <button key={option} aria-pressed={mode === option} onClick={() => setMode(option)} style={{ minHeight: 44 }}>
+          {['Equal', 'By income', 'Custom'][i]}
+        </button>)}
+    </div>
+    {mode === 'custom' && <label className="block text-label break-words">
+      {first}’s percentage
+      <input inputMode="numeric" className={inputClass + ' block w-full mt-2'} value={input} onChange={e => setInput(e.target.value)} aria-invalid={!valid} />
+      <span className="block mt-2">{valid ? second + ' covers the remaining ' + (100 - Number(input)) + '%.' : 'Enter a whole percentage from 0 to 100.'}</span>
+    </label>}
+    {mode === 'income' && <p className="text-label">
+      Shares update with monthly take-home pay. {first} earns {transferMoney(totals.incN)} and {second} earns {transferMoney(totals.incR)}.
+      {preview.fallback ? ' With no positive income, costs are split equally until pay is entered.' : ' Only positive income counts.'}
+    </p>}
+    {valid && <section aria-live="polite" className="rounded-2xl bg-fill p-4 my-4">
+      <div className="text-label">This month’s joint total</div>
+      <div className="life-title text-[30px]">{transferMoney(amount)}</div>
+      <div className="flex rounded-full overflow-hidden h-2 my-3" aria-hidden="true">
+        <div className="bg-niamh" style={{ width: preview.firstPct + '%' }} /><div className="bg-rupert flex-1" />
+      </div>
+      {[first, second].map((name,i) => <div key={i} className="flex items-baseline justify-between gap-2 flex-wrap py-1 text-body">
+        <span className="break-all">{name} · {i ? preview.secondPct : preview.firstPct}%</span>
+        <strong className="num">{transferMoney(i ? preview.second : preview.first)}</strong>
+      </div>)}
+      <p className="text-caption text-muted">Transfers are calculated to the penny. Percentages are shown to two decimal places at most.</p>
+    </section>}
+    <button disabled={!valid} className="mt-4 w-full rounded-xl min-h-[48px] bg-ink text-on-ink font-semibold disabled:opacity-50" onClick={() => { budget.setJointSplit(rule); onClose() }}>Save split</button>
+  </Sheet>
 }
 
 function MonthShareSheet({ data, onClose }: { data: BudgetData; onClose: () => void }) {
@@ -812,6 +855,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
   const amount = d.amount || 0
   const who = ownerName(d.owner)
   const debit = data.oneOffs?.find(o => o.id === initial.id)?.savingsDebit
+  const shares = transferLabels(data, jointTransfers(amount, budget.totals.incN, budget.totals.incR, data.jointSplit))
   const payHint = d.done && d.fromSavings
     ? debit ? <>Deducted {fmt(debit.amount)} from {debit.label}.</> : 'No deduction was recorded. Undo will only clear the paid status. Check the pot balance manually.'
     : d.fromSavings
@@ -819,7 +863,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
       ? <>Won’t change the budget. When you mark it paid, up to {fmt(amount)} comes off {d.savingsFrom.label}.</>
       : 'Won’t change the budget. Add your savings on Wealth and it can come off the right pot when it’s paid.'
     : d.owner === 'JOINT'
-      ? due === 'now' && d.topUp ? `You each top up ${fmt(amount / 2)}.` : `Adds ${fmt(amount / 2)} each to that period’s joint requirement.`
+      ? due === 'now' && d.topUp ? `Top up · ${shares}.` : `At the current split · ${shares}.`
       : `${who} has ${fmt(amount)} less to spend ${due === 'now' ? 'this pay period' : 'that period'}.`
   const canDone = !isNew && (d.fromSavings || (d.owner === 'JOINT' && d.topUp))
 
@@ -1128,7 +1172,11 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   // The headline is the full period's joint funding requirement, including
   // one-offs that need a separate top-up. Done marks funding, not a discount.
   const jointPot = totals.expJoint + totals.savJoint + totals.debtJoint
-  const jointEach = jointPot / 2
+  const [editingSplit, setEditingSplit] = useState(false)
+  const pair: {owner: Owner; label: string; value: number}[] = [
+    { owner: 'NIAMH', label: ownerName('NIAMH') + ' · ' + totals.joint.firstPct + '%', value: totals.joint.first },
+    { owner: 'RUPERT', label: ownerName('RUPERT') + ' · ' + totals.joint.secondPct + '%', value: totals.joint.second },
+  ]
   const split = householdCostSplit(data, totals)
   const jointSegments: Segment[] = [
     { label: 'Bills', value: totals.expJoint - totals.oneOffJoint, color: 'var(--chart-1)' },
@@ -1138,10 +1186,10 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   ]
   const periodOneOffs = (data.oneOffs ?? []).filter(o => o.month === keyFor(o) && !o.fromSavings && o.amount > 0)
   const topUps: TopUp[] = periodOneOffs.filter(o => o.owner === 'JOINT' && o.topUp)
-    .map(o => ({ id: o.id, label: o.label, each: o.amount / 2, done: !!o.done }))
+    .map(o => ({ id: o.id, label: o.label, shares: transferLabels(data, jointTransfers(o.amount, totals.incN, totals.incR, data.jointSplit)), done: !!o.done }))
   const jointOneOffs = periodOneOffs.filter(o => o.owner === 'JOINT')
   const headNote = totals.oneOffJoint > 0
-    ? <>Includes <span className="num">{fmt(totals.oneOffJoint / 2)}</span> each for {jointOneOffs.slice(0, 2).map(o => o.label).join(' and ')}{jointOneOffs.length > 2 ? ` and ${jointOneOffs.length - 2} more` : ''}.</>
+    ? <>Includes <span className="num">{fmt(totals.oneOffJoint)}</span> in total for {jointOneOffs.slice(0, 2).map(o => o.label).join(' and ')}{jointOneOffs.length > 2 ? ` and ${jointOneOffs.length - 2} more` : ''}.</>
     : undefined
   // Household costs one person pays straight from their own account.
   const directOwner: Owner | undefined = split.sharedByR > 0 && split.sharedByN === 0 ? 'RUPERT' : split.sharedByN > 0 && split.sharedByR === 0 ? 'NIAMH' : undefined
@@ -1177,8 +1225,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     if (ownerTab === 'JOINT') {
       return <Hero
         label="Into the joint account" value={jointPot} suffix="this month" headNote={headNote}
-        pair={[{ owner: 'NIAMH', label: `${ownerName('NIAMH')} puts in`, value: jointEach }, { owner: 'RUPERT', label: `${ownerName('RUPERT')} puts in`, value: jointEach }]}
-        segments={jointSegments} legendEnd={{ label: 'Split', value: '50/50' }}
+        pair={pair} segments={jointSegments}
         topUps={topUps} onTopUp={budget.setOneOffDone}
       />
     }
@@ -1192,7 +1239,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       return <Hero
         label={left < 0 ? `${ownerName(ownerTab)} is over by` : `${ownerName(ownerTab)}’s spending money`} value={Math.abs(left)} negative={left < 0} suffix="this month"
         segments={[
-          { label: 'To joint', value: jointPot / 2, color: 'var(--chart-1)' },
+          { label: 'To joint', value: n ? totals.joint.first : totals.joint.second, color: 'var(--chart-1)' },
           { label: 'Own & saving', value: own + save, color: 'var(--chart-3)' },
           { label: 'Free', value: Math.max(0, left), color: 'var(--chart-2)' },
         ]}
@@ -1208,8 +1255,8 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       />
     }
     return <Hero
-      label="Into the joint account this month" value={jointEach} suffix="each" headNote={headNote}
-      segments={jointSegments} legendEnd={{ label: 'Total', value: fmt(jointPot) }}
+      label="Into the joint account this month" value={jointPot} pair={pair} headNote={headNote}
+      segments={jointSegments}
       topUps={topUps} onTopUp={budget.setOneOffDone}
       note={directNote}
       secondary={leftToSpend}
@@ -1318,6 +1365,14 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
           </ol>
         </section>
       ) : hero}
+      {!propertyId && (!ownerTab || ownerTab === 'JOINT') && <>
+        <button onClick={() => setEditingSplit(true)} className="w-full min-h-[48px] flex justify-between items-center gap-2 text-label font-semibold px-2">
+          <span>Joint contributions</span>
+          <span className="flex items-center gap-1">{data.jointSplit?.mode === 'income' ? 'By income' : data.jointSplit?.mode === 'custom' ? 'Custom' : 'Equal'} <ChevronRight size={16} /></span>
+        </button>
+        {totals.joint.fallback && <p className="text-label text-muted">Split equally until you add take-home pay.</p>}
+        {editingSplit && <SplitSheet budget={budget} onClose={() => setEditingSplit(false)} />}
+      </>}
 
       {!isEmpty && <button onClick={() => setSharingMonth(true)} className="w-full flex items-center justify-center gap-2 min-h-[48px] mt-3 rounded-xl bg-fill text-ink text-[15px] font-semibold cursor-pointer">
         <Share2 size={17} aria-hidden="true" /> Share this month

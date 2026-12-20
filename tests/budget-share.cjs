@@ -49,7 +49,7 @@ test('household message matches joint funding, includes direct shared bills and 
   const { text } = budgetShare(data, false, now)
   assert.match(text, /November 2026 · household costs/)
   assert.match(text, /\*Household account\*/)
-  assert.match(text, /Joint account needed: £486\n£243 each \(50\/50 split\)/)
+  assert.match(text, /Joint account needed: £485\.04\nSam £242\.52 · Robin £242\.52/)
   assert.match(text, /Robot hoover — £315 \(top-up marked done; included below\)/)
   assert.match(text, /26 Nov 2026 to 23 Dec 2026/)
   assert.match(text, /\*Sam pays directly\*/)
@@ -84,4 +84,12 @@ test('selected-month bills are included in full only when charged, and an empty 
   assert.equal(empty.hasCosts, false)
   assert.doesNotMatch(empty.text, /Water|each|Person 1|Person 2/)
   assert.match(empty.text, /No costs recorded for this month/)
+})
+
+test('custom transfers use exact pennies and omit private pay', () => {
+  const data = fixture()
+  data.jointSplit = {mode:'custom',firstPercent:60}
+  const { text } = budgetShare(data,false,now)
+  assert.match(text,/Sam £291\.02 · Robin £194\.02/)
+  assert.doesNotMatch(text,/Secret salary|99,999|50\/50/)
 })

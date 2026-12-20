@@ -24,7 +24,7 @@ Every feature must be usable by people beyond the original household. This appli
 - Keep financial assumptions, calculation dates and locale-specific rules explicit. Unknown inputs must not silently become zero or a household-specific default.
 - New functionality must fit the existing storage and calculations safely. Maintain backward compatibility or provide a deliberate migration.
 
-The current data model supports two personal owner slots and a joint slot, with a 50/50 joint contribution calculation. These are current implementation constraints, not a reason to make new features bespoke to the original users, nor evidence that arbitrary household sizes or contribution splits are already supported. Broader support should be implemented deliberately across the affected flows.
+The data model supports two personal owner slots and a joint slot. Joint costs default to equal contributions. Households can choose a whole percentage or share in proportion to positive monthly take-home pay. With no positive income the latter falls back to equal shares. Allocate the joint total once in pennies. Direct costs remain with the payer.
 
 ## Brand Personality
 

@@ -8,6 +8,8 @@ export function jointHistory(data: BudgetData, now = new Date()) {
     const key = monthKey(date)
     const saved = data.spendHistory.find(s => s.date === key)
     const amount = i === 11 ? totals.expJoint + totals.debtJoint + totals.savJoint : saved?.jointRequired ?? null
-    return { key, label: date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }), amount, current: i === 11 }
+    const first = i === 11 ? totals.joint.first : saved?.jointFirst
+    const shares = first != null && amount != null ? { first, second: Math.round((amount - first) * 100) / 100 } : null
+    return { shares, key, label: date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }), amount, current: i === 11 }
   })
 }

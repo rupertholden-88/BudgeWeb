@@ -665,6 +665,7 @@ export function useBudget() {
     mutate(b => ({ ...b, debts: b.debts.filter(d => d.id !== id) }))
   }
 
+  const setJointSplit = (jointSplit: NonNullable<BudgetData['jointSplit']>) => mutate(b => ({ ...b, jointSplit }))
   const getJsonString = () => JSON.stringify(data, null, 2)
   const previewBackup = (text?: string) => {
     const restoring = text === undefined
@@ -699,12 +700,12 @@ export function useBudget() {
     const today = monthKey()
     const jointRequired = totals.expJoint + totals.debtJoint + totals.savJoint
     const existing = (data.spendHistory || []).find((s: SpendSnapshot) => s.date === today)
-    if (existing && existing.totalInc === totals.totalInc && existing.totalExp === totals.totalExp && existing.totalSav === totals.totalSav && existing.jointRequired === jointRequired) return
+    if (existing && existing.totalInc === totals.totalInc && existing.totalExp === totals.totalExp && existing.totalSav === totals.totalSav && existing.jointRequired === jointRequired && (existing.jointFirst === totals.joint.first || (existing.jointFirst == null && !data.jointSplit))) return
     mutate(b => {
-      const snap: SpendSnapshot = { date: today, totalInc: totals.totalInc, totalExp: totals.totalExp, totalSav: totals.totalSav, jointRequired }
+      const snap: SpendSnapshot = { date: today, totalInc: totals.totalInc, totalExp: totals.totalExp, totalSav: totals.totalSav, jointRequired, jointFirst: totals.joint.first }
       return { ...b, spendHistory: [...(b.spendHistory || []).filter((s: SpendSnapshot) => s.date !== today), snap].sort((a, z) => a.date.localeCompare(z.date)) }
     })
-  }, [data.categories, data.debts, data.oneOffs, authLoading, cloudLoading, localLoading]) // eslint-disable-line
+  }, [data.categories, data.debts, data.oneOffs, data.jointSplit, authLoading, cloudLoading, localLoading]) // eslint-disable-line
 
   // Carry last month's balances into a new month as soon as the app has loaded,
   // not only when Assets is opened — otherwise on the 1st, Analysis, net worth
@@ -731,6 +732,6 @@ export function useBudget() {
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,
     addDebt, updateDebt, deleteDebt, combineDebts, updateItemRecurring, updateItemIcon, moveItem, moveItems, applyMoves,
-    getJsonString, previewBackup,
+    getJsonString, previewBackup, setJointSplit,
   }
 }

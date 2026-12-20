@@ -29,10 +29,9 @@ export interface FinancialSummary {
     dependantAgesMonths: number[]
   } | null
   /**
-   * Household costs and who actually bears them. `jointPot` is split evenly by
-   * convention; `paidAloneForHousehold` is what each person covers by
+   * Household costs and who actually bears them. `jointPot` uses the selected split; `paidAloneForHousehold` is what each person covers by
    * themselves on the household's behalf (a mortgage one partner pays, say),
-   * which the even split alone would hide.
+   * which the joint transfers alone would hide.
    */
   householdCosts: {
     jointPot: number
