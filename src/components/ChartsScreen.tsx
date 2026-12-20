@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { commitments } from '@/lib/financialLife'
+import { Sheet } from './BudgetScreen'
 import { localDate } from '@/lib/mortgage'
 import { transferLabels, transferMoney, jointTransfers, itemAmountForMonth, fmt, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
 import { buildFinancialSummary, hashSummary } from '@/lib/financialSummary'
@@ -379,7 +381,7 @@ function FinancialHealthCard({ data, totals, user, recordFinancialHealthRun }: {
 }
 
 /** A summary of the household's insurance, with what needs a look; the detail lives on Insurance. */
-export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { budget: BudgetHook; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
+export default function ChartsScreen({ budget, showSchedule, setShowSchedule, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { budget: BudgetHook; showSchedule: boolean; setShowSchedule: (open: boolean) => void; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
   // Judge a typical month; the trend line shows this month as it actually is, one-offs included.
   const { data, regularTotals: totals, totals: monthTotals, user, recordFinancialHealthRun } = budget
   const today = new Date().toISOString().slice(0, 7)
@@ -517,10 +519,26 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   // Anything inside the switching window, plus anything already lapsed.
   const dueSoon = renewals.filter(r => r.days <= 60)
 
-  const heading = <div className="insight-heading">
-    <h1 className="m-0">Insights</h1>
-    <div aria-hidden="true" className="chapter-art sunrise" />
-  </div>
+  const dates = commitments(data)
+  const heading = <>
+    <div className="insight-heading">
+      <h1 className="m-0">Insights</h1>
+      <div aria-hidden="true" className="chapter-art sunrise" />
+    </div>
+    {dates.length > 0 && <button className="flex items-center gap-2 min-h-[48px] w-full text-label font-semibold mb-3" onClick={() => setShowSchedule(true)}>
+      <CalendarClock size={18} /> Full 60-day schedule <ChevronRight className="ml-auto" size={16} />
+    </button>}
+    {showSchedule && <Sheet title="Full 60-day schedule" onClose={() => setShowSchedule(false)}>
+      <p className="life-note">Includes repeat payments, renewals and deal end dates. Check your bank to confirm payments.</p>
+      <ol className="list-none p-0">
+        {dates.map((row, i) => <li key={i} className="flex gap-3 items-baseline py-3 border-t border-line">
+          <time dateTime={row.date} className="text-label font-semibold shrink-0 w-14">{localDate(row.date)!.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</time>
+          <span className="flex-1 min-w-0 break-words">{row.label}<span className="life-note">{row.detail}</span></span>
+          {row.amount != null && <strong className="num break-all max-w-[42%]">{transferMoney(row.amount)}</strong>}
+        </li>)}
+      </ol>
+    </Sheet>}
+  </>
 
   if (!flow.uses.length) {
     return (

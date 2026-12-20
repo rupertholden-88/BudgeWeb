@@ -1,7 +1,7 @@
 const topics = [
   ['Where do I start?', [
     'In Settings, enter the names you use and your paydays. In Budget, add monthly take-home pay, then bills and savings. Use Wealth → Borrowing for debts. Enter each payment once.',
-    'Home shows what remains after the planned costs. Tap the amount to open Budget. Coming up shows scheduled dates over the next 60 days. Check your bank to confirm a payment went through.',
+    'Home shows what remains after the planned costs. Tap the amount to open Budget. Coming up shows the next planned payment for each bill with a payment day in the next 60 days. Open Full 60-day schedule on Home or in Insights to see every date. Check your bank to confirm a payment went through.',
   ]],
   ['How do we split the bills?', [
     'Open Budget → All → Joint contributions. Equal divides joint costs in half. By income follows each person’s share of positive take-home pay. Custom lets you set a whole percentage for the first person.',

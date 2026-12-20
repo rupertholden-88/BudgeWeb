@@ -65,3 +65,17 @@ test('home distinguishes new, surplus and shortfall plans', () => {
   assert.match(render(), /Planned shortfall/)
   assert.match(render(), /£100/)
 })
+
+test('Home rolls each bill forward after its due date and Insights keeps every payment', () => {
+  const b = defaultBudgetData()
+  b.categories = [{ type: 'EXPENSE', items: [
+    { id: 'a', label: 'Membership', amount: 14, paymentDay: 22 },
+    { id: 'b', label: 'Membership', amount: 14, paymentDay: 22, paymentMonths: [1] },
+  ] }]
+  const dec = new Date(2026, 11, 22)
+  assert.deepEqual(commitments(b, dec, 'next').map(e => e.date), ['2026-12-22', '2027-01-22'])
+  assert.deepEqual(commitments(b, dec).map(e => e.date), ['2026-12-22', '2027-01-22', '2027-01-22'])
+  b.categories[0].items.pop()
+  assert.deepEqual(commitments(b, dec, 'next').map(e => e.date), ['2026-12-22'])
+  assert.deepEqual(commitments(b, new Date(2026, 11, 23), 'next').map(e => e.date), ['2027-01-22'])
+})
