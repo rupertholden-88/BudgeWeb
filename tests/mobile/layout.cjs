@@ -76,7 +76,7 @@ async function check(browser, engine, width, height, dark=false) {
       }
       if (screen === 'Budget' && (width === 393 || width === 430)) {
         const flow = page.getByRole('region', {name:'Household money flow'})
-        const drawing = flow.locator('svg')
+        const drawing = flow.locator(':scope > svg')
         const bounds = await drawing.boundingBox()
         // Check both sides of the printed ribbons, well clear of the blended centre.
         await drawing.tap({position:{x:bounds.width * 0.1, y:42}})
