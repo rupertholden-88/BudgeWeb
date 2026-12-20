@@ -72,6 +72,17 @@ async function check(browser, engine, width, height, dark=false) {
         assert.ok(targets.every(([w,h]) => w >= 44 && h >= 44))
       }
       if (screen === 'Home') {
+        const schedule = page.getByRole('button',{name:'Full 60-day schedule'})
+        assert.equal(await page.locator('.life-row').filter({hasText:'Council tax'}).count(),1)
+        await schedule.tap()
+        const dates = page.getByRole('dialog',{name:'Full 60-day schedule'})
+        await dates.waitFor()
+        assert.ok(await dates.getByText('Council tax',{exact:true}).count() >= 2)
+        await dates.getByRole('button',{name:'Close'}).tap()
+        await dates.waitFor({state:'hidden'})
+        await schedule.waitFor()
+        await tap('Home')
+        await page.locator('.life-home').waitFor()
         const hero = await page.locator('.life-home .coast-art').boundingBox()
         const coast = await page.locator('.life-home .coast-hero').boundingBox()
         assert.ok(hero.y + hero.height <= height, id + ' illustration cropped')

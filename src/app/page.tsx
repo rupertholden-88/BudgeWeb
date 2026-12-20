@@ -120,6 +120,7 @@ export default function HomePage() {
   const navScreen: Screen = screen === 'insurance' ? insuranceFrom : screen
   const [advisorOwner, setAdvisorOwner] = useState<'NIAMH' | 'RUPERT'>('NIAMH')
   const [focusWealthSection, setFocusWealthSection] = useState<'accounts' | 'pensions' | null>(null)
+  const [showSchedule, setShowSchedule] = useState(false)
   const [focusBorrowing, setFocusBorrowing] = useState(false)
   const [mortgageId, setMortgageId] = useState<string | null>(null)
   const [setupDone, setSetupDone] = useState(false)
@@ -314,6 +315,7 @@ export default function HomePage() {
           {/* A comfortable column on tablets; wider, two-column screens on desktop. */}
           <div key={screen} className={`h-full mx-auto w-full lg:max-w-[1080px] lg:pt-6 screen-enter ${screen === 'home' ? '' : 'max-w-[640px]'}`}>
             {screen === 'home' && <HomeScreen budget={budget} open={target => {
+              if (target === 'schedule') { setShowSchedule(true); setScreen('charts'); return }
               if (target === 'insurance') return openInsurance('home')
               if (target === 'budget') setTab('ALL')
               if (target === 'pensions') setFocusWealthSection('pensions')
@@ -321,7 +323,7 @@ export default function HomePage() {
               setScreen(target === 'pensions' || target === 'borrowing' ? 'wealth' : target)
             }} />}
             {screen === 'budget'   && <BudgetScreen   budget={budget} tab={activeTab} onTabChange={setTab} onNavigateToDebts={() => { setFocusBorrowing(true); setScreen('wealth') }} onOpenInsurance={id => openInsurance('budget', id)} onOpenRenewals={() => setScreen('renewals')} onToast={showToast} />}
-            {screen === 'charts'   && <ChartsScreen   budget={budget} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
+            {screen === 'charts'   && <ChartsScreen budget={budget} showSchedule={showSchedule} setShowSchedule={setShowSchedule} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
             {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onSavePayslip={budget.savePayslip} onSavePayslipBatch={budget.savePayslipBatch} onDeletePayslip={budget.deletePayslip} onUpdateItemAmount={budget.updateItemAmount} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
               setFocusWealthSection(section)
               setScreen('wealth')

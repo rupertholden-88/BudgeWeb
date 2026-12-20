@@ -7,13 +7,13 @@ import { fmt, monthKey, netWorth } from '@/lib/models'
 import { ItemIcon } from '@/lib/itemIcons'
 import { localDate } from '@/lib/mortgage'
 
-type Destination = 'budget' | 'wealth' | 'advisor' | 'renewals' | 'insurance' | 'pensions' | 'borrowing'
+type Destination = 'schedule' | 'budget' | 'wealth' | 'advisor' | 'renewals' | 'insurance' | 'pensions' | 'borrowing'
 type Props = { budget: ReturnType<typeof import('@/hooks/useBudget').useBudget>; open: (target: Destination) => void }
 
 export default function HomeScreen({ budget: { data, totals }, open }: Props) {
   const [expanded, setExpanded] = useState(false)
   const now = new Date()
-  const dates = commitments(data, now)
+  const dates = commitments(data, now, 'next')
   const month = monthKey(now)
   const worth = netWorth(data, month)
   const planned = !!(totals.totalInc || totals.totalExp || totals.totalSav)
@@ -55,7 +55,12 @@ export default function HomeScreen({ budget: { data, totals }, open }: Props) {
             </button>
           ))}
           {!dates.length && <button className="text-left text-body text-muted py-2" onClick={() => open('budget')}>No dates in the next 60 days. Add a payment day to a bill in <u>Budget</u> to see it here.</button>}
-          {dates.length > 0 && <p className="text-caption text-muted mt-2">These are planned dates for the next 60 days. Check your bank to confirm payment. See Insights for dates without an exact day.</p>}
+          {dates.length > 0 && <>
+            <p className="text-caption text-muted mt-2 mb-0">Only the next planned date for each bill is shown. Check your bank to confirm payment.</p>
+            <button className="inline-flex items-center gap-1 min-h-[44px] text-label font-semibold" onClick={() => open('schedule')}>
+              Full 60-day schedule <ChevronRight size={16} />
+            </button>
+          </>}
         </section>
       </div>
       <section className="px-5 mt-6 lg:mt-0">

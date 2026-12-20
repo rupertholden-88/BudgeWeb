@@ -11,12 +11,14 @@ type Commitment = {
 }
 
 /** Only scheduled dates belong here. A pay period alone doesn't tell us a bill's due date. */
-export function commitments(data: BudgetData, now = new Date()) {
+export function commitments(data: BudgetData, now = new Date(), bills: 'all' | 'next' = 'all') {
   const today = dateKey(now)
   const end = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60))
   const rows: Commitment[] = []
   function add(row: Commitment) {
-    if (row.date >= today && row.date <= end && localDate(row.date)) rows.push(row)
+    if (row.date < today || row.date > end || !localDate(row.date)) return false
+    rows.push(row)
+    return true
   }
   for (const cat of data.categories) {
     if (cat.type !== 'EXPENSE') continue
@@ -26,7 +28,9 @@ export function commitments(data: BudgetData, now = new Date()) {
         const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)
         if (itemAmountForMonth(item, last) <= 0) continue
         last.setDate(Math.min(item.paymentDay, last.getDate()))
-        add({ date: dateKey(last), label: item.label, detail: 'Planned bill', amount: item.amount, icon: item.icon, screen: 'budget' })
+        const included = add({ date: dateKey(last), label: item.label, detail: 'Planned bill', amount: item.amount, icon: item.icon, screen: 'budget' })
+        // Stop per item, even when two separate bills share a label.
+        if (included && bills === 'next') break
       }
     }
   }
