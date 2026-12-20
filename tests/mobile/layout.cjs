@@ -134,6 +134,11 @@ async function check(browser, engine, width, height, dark=false) {
       if (screen === 'Insights' && (width === 393 || width === 430)) {
         const net = page.getByRole('region',{name:'Your safety net'})
         await net.getByText('6.7 months',{exact:true}).waitFor()
+        const scenario = net.locator('details').filter({has:page.locator('summary',{hasText:'Essentials only'})})
+        await scenario.locator('summary').tap()
+        await scenario.getByText(/first month you couldn’t cover/).waitFor()
+        assert.match(await scenario.innerText(), /£2,624/)
+        await scenario.locator('summary').tap()
         await net.getByText('Review essential costs').tap()
         await net.getByRole('checkbox',{name:/Groceries/}).tap()
         await net.getByText('8.3 months',{exact:true}).waitFor()

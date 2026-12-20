@@ -717,3 +717,7 @@ main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); 
   .insight-stats .card > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; align-self: center; text-align: right; }
   .insight-stats .card > div { margin: 0; }
 }
+
+.safety-net summary.flex::-webkit-details-marker { display: none; }
+.safety-net details[open] > summary .runway-arrow { transform: rotate(180deg); }
+.safety-net .runway-arrow { font-size: 20px; line-height: 1; }

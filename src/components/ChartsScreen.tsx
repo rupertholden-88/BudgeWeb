@@ -543,7 +543,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
         <StatCard
           label="Runway"
           value={runway != null ? `${duration(runway)} mo` : '—'}
-          sub={runway != null ? 'usual costs' : plan.cash == null ? 'Add cash' : 'Add costs'}
+          sub={runway != null ? 'all bills, no income' : plan.cash == null ? 'Add cash' : 'Add costs'}
           intent={runway == null ? 'neutral' : runway >= 6 ? 'positive' : runway >= 3 ? 'neutral' : 'negative'}
         />
         <StatCard
