@@ -247,6 +247,8 @@ async function check(browser, engine, width, height, dark=false) {
         const confirmation = page.getByRole('dialog',{name:'Delete Council tax?'})
         for (const action of ['pull','back','cancel']) {
           await pick('Delete item').scrollIntoViewIfNeeded()
+          // Let the previous touch and history transition finish before tapping the same spot again.
+          await page.waitForTimeout(350)
           await pick('Delete item').tap()
           await confirmation.waitFor()
           await waitDepth(2)
