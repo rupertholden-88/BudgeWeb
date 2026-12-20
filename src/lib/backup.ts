@@ -28,6 +28,10 @@ export function readBackup(text: string): BudgetData {
     const problem = validate.errors?.[0]
     throw new Error('Invalid backup at ' + (problem?.instancePath || 'the top level') + '. ' + (problem?.message ?? 'Check the file.'))
   }
+  if (data.jointSplit?.mode === 'custom') {
+    const pct = data.jointSplit.firstPercent
+    if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new Error('Invalid joint contribution percentage.')
+  }
   if (data.savedAt && !Number.isFinite(Date.parse(data.savedAt))) throw new Error('Invalid save date.')
   distinct(data.categories.map(c => c.key), 'categories')
   distinct(data.categories.flatMap(c => c.items.map(i => i.id)), 'budget items')

@@ -28,7 +28,7 @@ test('joint transfer and remaining funds include selected-month bills without av
   for (const [month, expected] of [[4, 100], [5, 400], [11, 400], [12, 100]]) {
     const totals = calcTotals(data, { now: new Date(2026, month - 1, 13) })
     assert.equal(totals.expJoint, expected)
-    assert.equal(totals.halfJointExp, expected / 2)
+    assert.equal(totals.joint.first, expected / 2)
     assert.equal(totals.net, 1000 - expected)
   }
   data.categories[1].owner = 'RUPERT'
@@ -68,4 +68,13 @@ test('budget costs and contributions round up for display without changing amoun
   assert.equal(fmtBudget(-157.5), '-£158')
   assert.equal(cost, 315)
   assert.equal(contribution, 1981.5)
+})
+
+test('earlier joint transfers stay as recorded after a rule change', () => {
+  const data = defaultBudgetData()
+  data.jointSplit = {mode:'custom',firstPercent:10}
+  data.spendHistory = [{date:'2026-10',jointRequired:200,jointFirst:150}]
+  const rows = historyModule.exports.jointHistory(data,new Date(2026,10,12))
+  assert.deepEqual(rows[10].shares,{first:150,second:50})
+  assert.equal(rows[9].shares,null)
 })

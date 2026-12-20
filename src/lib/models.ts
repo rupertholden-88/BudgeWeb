@@ -283,7 +283,7 @@ export interface PolicyDetails {
   lastYearAnnual?: number
 }
 
-export interface SpendSnapshot { date: string; totalInc: number; totalExp: number; totalSav: number; jointRequired?: number }
+export interface SpendSnapshot { date: string; totalInc: number; totalExp: number; totalSav: number; jointRequired?: number; jointFirst?: number }
 /** Birth month as YYYY-MM — stored rather than an age so it never goes stale. */
 export interface Dependant { id: string; born: string; name?: string }
 export type FinancialHealthStatus = 'strong' | 'solid' | 'attention' | 'at_risk'
@@ -313,7 +313,8 @@ export interface IsaRecord {
   kind: 'total' | 'payment'
   pence: number
 }
-export interface BudgetData { childcarePlans?: IncomePlans; isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
+export type JointSplit = { mode: 'equal' | 'income' } | { mode: 'custom'; firstPercent: number }
+export interface BudgetData { jointSplit?: JointSplit; childcarePlans?: IncomePlans; isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
   /** Annual gross salary — optional, lets pension contributions be judged against the gross-based 8% minimum. */
   grossNiamh?: number; grossRupert?: number
   /** Day of the month take-home pay lands (1-31). Shared fallback from before paydays were per person. */
@@ -322,7 +323,7 @@ export interface BudgetData { childcarePlans?: IncomePlans; isaRecords?: IsaReco
   oneOffs?: OneOff[]
   /** Insurance details by Budget bill id. */
   policyDetails?: Record<string, PolicyDetails> }
-export interface Totals { incN: number; incR: number; expN: number; expR: number; savN: number; savR: number; debtN: number; debtR: number; expJoint: number; savJoint: number; debtJoint: number; halfJointExp: number; halfJointSav: number; halfJointDebt: number; netN: number; netR: number; totalInc: number; totalExp: number; totalSav: number; totalDebt: number; net: number
+export interface Totals { incN: number; incR: number; expN: number; expR: number; savN: number; savR: number; debtN: number; debtR: number; expJoint: number; savJoint: number; debtJoint: number; joint: ReturnType<typeof jointTransfers>; netN: number; netR: number; totalInc: number; totalExp: number; totalSav: number; totalDebt: number; net: number
   /** This month's one-offs counted in the totals above (any paid from savings are left out). */
   oneOff: number; oneOffJoint: number
   /** Joint one-offs due before payday: a top-up on top of the transfer already made. */
@@ -375,6 +376,29 @@ export function defaultBudgetData(): BudgetData {
   }
 }
 
+// Split the whole transfer once in pence. The second share gets the remainder.
+export function jointTransfers(amount: number, incN: number, incR: number, rule: JointSplit = { mode: 'equal' }) {
+  const n = Math.max(0, Math.round(incN * 100))
+  const r = Math.max(0, Math.round(incR * 100))
+  const fallback = rule.mode === 'income' && n + r === 0
+  const custom = rule.mode === 'custom' && Number.isInteger(rule.firstPercent) && rule.firstPercent >= 0 && rule.firstPercent <= 100
+  const [part, whole] = rule.mode === 'income' && !fallback ? [n, n + r]
+    : rule.mode === 'custom' && custom ? [rule.firstPercent, 100] : [1, 2]
+  const pence = Math.round(amount * 100)
+  const first = Math.round(pence * part / whole)
+  const percent = Math.round(10000 * part / whole)
+  return { first: first / 100, second: (pence - first) / 100, fallback,
+    firstPct: percent / 100, secondPct: (10000 - percent) / 100 }
+}
+
+export function transferMoney(amount: number) {
+  return amount.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })
+}
+
+export function transferLabels(data: BudgetData, shares: { first: number; second: number }) {
+  return `${data.nameNiamh || 'Person 1'} ${transferMoney(shares.first)} · ${data.nameRupert || 'Person 2'} ${transferMoney(shares.second)}`
+}
+
 /**
  * The month's totals. One-offs due this month count as spending unless paid
  * from savings; pass `{ oneOffs: false }` to exclude one-offs. Scheduled
@@ -396,7 +420,7 @@ export function calcTotals(budget: BudgetData, opts: { oneOffs?: boolean; now?: 
   const oneOffJoint = oneOffFor('JOINT')
   const expJoint = sum(budget.categories.filter(c => c.owner === 'JOINT' && c.type === 'EXPENSE')) + oneOffJoint
   const savJoint = sum(budget.categories.filter(c => c.owner === 'JOINT' && c.type === 'SAVINGS'))
-  const hjExp = expJoint / 2; const hjSav = savJoint / 2; const hjDebt = debtJoint / 2
+  const joint = jointTransfers(expJoint + savJoint + debtJoint, incN, incR, budget.jointSplit)
   const totalInc = incN + incR
   const totalDebt = debtN + debtR + debtJoint
   const totalExp = expN + expR + expJoint + totalDebt
@@ -404,9 +428,9 @@ export function calcTotals(budget: BudgetData, opts: { oneOffs?: boolean; now?: 
   return {
     incN, incR, expN, expR, savN, savR, debtN, debtR,
     expJoint, savJoint, debtJoint,
-    halfJointExp: hjExp, halfJointSav: hjSav, halfJointDebt: hjDebt,
-    netN: incN - expN - savN - debtN - hjExp - hjSav - hjDebt,
-    netR: incR - expR - savR - debtR - hjExp - hjSav - hjDebt,
+    joint,
+    netN: incN - expN - savN - debtN - joint.first,
+    netR: incR - expR - savR - debtR - joint.second,
     totalInc, totalExp, totalSav, totalDebt,
     net: totalInc - totalExp - totalSav,
     oneOff: oneOffs.reduce((a, o) => a + o.amount, 0), oneOffJoint,
@@ -469,8 +493,7 @@ export function netWorth(data: BudgetData, today = new Date().toISOString().slic
 
 /**
  * How household costs actually break down, accounting for costs one person
- * pays alone on the household's behalf. `jointPot` is split evenly by
- * convention; `sharedByN`/`sharedByR` are borne entirely by that person.
+ * pays alone on the household's behalf. `jointPot` uses the chosen split; `sharedByN`/`sharedByR` are borne entirely by that person.
  */
 export function householdCostSplit(budget: BudgetData, totals: Totals) {
   const sharedFor = (owner: Owner) => {
@@ -491,8 +514,8 @@ export function householdCostSplit(budget: BudgetData, totals: Totals) {
     sharedByR,
     householdTotal: jointPot + sharedByN + sharedByR,
     // What each person actually puts towards the household.
-    contributionN: jointPot / 2 + sharedByN,
-    contributionR: jointPot / 2 + sharedByR,
+    contributionN: totals.joint.first + sharedByN,
+    contributionR: totals.joint.second + sharedByR,
   }
 }
 

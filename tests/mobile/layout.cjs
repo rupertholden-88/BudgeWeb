@@ -93,6 +93,25 @@ async function check(browser, engine, width, height, dark=false) {
         assert.equal(await expenses.getAttribute('aria-pressed'),'true')
         await expenses.press('Enter')
         assert.equal(await expenses.getAttribute('aria-pressed'),'false')
+        const editSplit = page.getByRole('button',{name:/Joint contributions/})
+        const sheet = page.getByRole('dialog',{name:'Joint contributions'})
+        const choice = name => sheet.getByRole('button',{name,exact:true})
+        await editSplit.tap()
+        await choice('By income').tap()
+        await sheet.getByText('£2,877.75',{exact:true}).waitFor()
+        await sheet.getByText('£2,238.25',{exact:true}).waitFor()
+        await choice('Custom').tap()
+        const percentage = sheet.getByRole('textbox')
+        await percentage.fill('101')
+        assert.ok(await choice('Save split').isDisabled())
+        await percentage.fill('60')
+        await sheet.getByText('£3,069.60',{exact:true}).waitFor()
+        await sheet.getByText('£2,046.40',{exact:true}).waitFor()
+        if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+id+'-Split.png',scale:'css'})
+        await choice('Save split').tap()
+        await sheet.waitFor({state:'hidden'})
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).jointSplit.firstPercent),60)
+        await page.getByText('£3,069.60',{exact:true}).first().waitFor()
       }
       if (screen === 'Budget' && width === 375) {
         await page.locator('button[aria-expanded]').filter({hasText:'Household'}).first().tap()
@@ -111,6 +130,9 @@ async function check(browser, engine, width, height, dark=false) {
         await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).tap()
         await tap('Home')
         await page.getByText('£196',{exact:true}).first().waitFor()
+      }
+      if (screen === 'Insights' && (width === 393 || width === 430)) {
+        await page.getByRole('region',{name:'Joint account history'}).getByText(/Alex £3,069.60 · Jamie £2,046.40/).waitFor()
       }
       if (screen === 'Wealth' && width === 393) {
         await page.getByRole('button',{name:'12M',exact:true}).tap()

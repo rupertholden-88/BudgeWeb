@@ -1,4 +1,4 @@
-import { BudgetData, Owner, calcTotals, fmtBudget, itemAmountForMonth, oneOffsFor, periodFor } from './models'
+import { BudgetData, Owner, transferMoney, transferLabels, calcTotals, fmtBudget, itemAmountForMonth, oneOffsFor, periodFor } from './models'
 
 /** A plain-text snapshot only: no income, balances or account links. */
 export function budgetShare(data: BudgetData, includePersonal = false, now = new Date()) {
@@ -51,7 +51,7 @@ export function budgetShare(data: BudgetData, includePersonal = false, now = new
       // Use the same funding calculation as the Budget hero, before display rounding.
       const totals = calcTotals(data, { now })
       const jointTotal = totals.expJoint + totals.debtJoint + totals.savJoint
-      lines.push(`Joint account needed: ${fmtBudget(jointTotal)}`, `${fmtBudget(jointTotal / 2)} each (50/50 split).`)
+      lines.push(`Joint account needed: ${transferMoney(jointTotal)}`, transferLabels(data, totals.joint))
       if (fromIncome.some(i => i.topUp)) lines.push('This is the full period total, including top-ups; it is not an extra transfer.')
     } else if (subtotal > 0) lines.push(`Direct total: ${fmtBudget(subtotal)}`)
     if (fromSavings.length) lines.push('One-offs from savings (outside the funding total):', ...fromSavings.map(i => itemLine(i)))
@@ -62,6 +62,6 @@ export function budgetShare(data: BudgetData, includePersonal = false, now = new
     lines.push('', `*Total to fund from income: ${fmtBudget(total)}*`, 'Includes savings contributions. Joint transfers are not counted again.')
     if (savingsFunded > 0) lines.push(`Also from savings: ${fmtBudget(savingsFunded)}.`)
   }
-  lines.push('', 'Amounts rounded up to whole pounds. Totals use exact saved amounts, so rounded lines may not add up exactly.', 'Shared from Budge')
+  lines.push('', 'Joint transfers show exact amounts. Other costs round up to whole pounds. Totals use exact saved amounts, so rounded lines may not add up exactly.', 'Shared from Budge')
   return { title, text: lines.join('\n'), hasCosts }
 }
