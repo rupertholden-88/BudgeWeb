@@ -1,5 +1,7 @@
 'use client'
 
+import { MoneyFlow } from './FinancialInfographics'
+import { moneyFlow } from '@/lib/infographics'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -981,7 +983,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   budget: BudgetHook; tab: TabFilter; onTabChange: (t: TabFilter) => void; onNavigateToDebts: () => void; onOpenInsurance?: (itemId: string) => void
   onOpenRenewals?: () => void; onToast?: (msg: string, action?: { label: string; run: () => void }) => void
 }) {
-  const { data, totals, addCategory, savedAt, user, updateItemRenewal } = budget
+  const { data, totals, addCategory, savedAt, updateItemRenewal } = budget
   const [addingCat, setAddingCat] = useState(false)
   const [newCatLabel, setNewCatLabel] = useState('')
   const [newCatOwner, setNewCatOwner] = useState<Owner>('JOINT')
@@ -996,12 +998,8 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   const ownerTab: Owner | null = tab === 'NIAMH' || tab === 'RUPERT' || tab === 'JOINT' ? tab : null
   const ownerName = (o: Owner) => o === 'NIAMH' ? data.nameNiamh || 'Person 1' : o === 'RUPERT' ? data.nameRupert || 'Person 2' : data.nameJoint || 'Joint'
 
-  // Greeting: match the signed-in Google name to one of the two people.
-  const first = (user?.displayName ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? ''
-  const me = first && first === data.nameRupert?.toLowerCase() ? data.nameRupert : first && first === data.nameNiamh?.toLowerCase() ? data.nameNiamh : null
   const now = new Date()
-  const hour = now.getHours()
-  const greeting = `${hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'}${me ? `, ${me}` : ''}`
+  const greeting = now.toLocaleDateString('en-GB', { month: 'long' }) + ' budget'
   const pdN = paydayFor(data, 'NIAMH'), pdR = paydayFor(data, 'RUPERT')
   const inDays = (d: number) => d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`
   const timing = (() => {
@@ -1205,7 +1203,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
 
       {/* Two columns on wide screens: the month's summary stays put on the left while the groups scroll. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-10 lg:items-start">
-      <div className="lg:sticky lg:top-0 lg:pb-8">
+      <div className="lg:pb-8">
       {/* greeting + homes */}
       <div className="flex items-center justify-between gap-3 pt-2">
         <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.02em] m-0 truncate min-w-0">{greeting}</h1>
@@ -1238,6 +1236,8 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
           )
         })}
       </div>
+
+      {!isEmpty && tab === 'ALL' && <MoneyFlow flow={moneyFlow(data)} />}
 
       {/* lapsed renewals */}
       {!propertyId && lapsed.map(a => {

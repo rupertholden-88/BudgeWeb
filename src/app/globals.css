@@ -539,3 +539,87 @@ textarea:focus-visible { outline-offset: -1px !important; }
 .portfolio-slide { flex: 0 0 100%; min-width: 0; opacity: .25; transition: opacity 320ms ease; }
 .portfolio-slide.is-active { opacity: 1; }
 .portfolio-slide[aria-hidden="true"] { pointer-events: none; }
+
+/* The coast and the ledger share a paper colour. Keep custom palettes selectable. */
+:root:not([data-palette]) {
+  --bg: #fbf5eb;
+  --panel: #fffcf6;
+  --ink: #003e39;
+  --ink-2: #244b46;
+  --muted: #57635e;
+  --line: #ded8cb;
+  --fill: #eee8dc;
+  --panel-shadow: 0 2px 6px #36302006;
+}
+:root {
+  --life-sea: #00453f;
+  --life-coast: url('/landscapes/coast.webp');
+}
+:root[data-theme="dark"]:not([data-palette]) {
+  --bg: #06242c;
+  --panel: #103039;
+  --ink: #fff3da;
+  --ink-2: #dae8e3;
+  --muted: #abc1be;
+  --line: #345055;
+  --fill: #1b3c43;
+}
+:root[data-theme="dark"] {
+  --life-sea: #002029;
+  --life-coast: url('/landscapes/night.webp');
+}
+.wordmark, .life-total, .life-title, .life-value, main .screen-enter h1:not(.life-home h1) {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.035em;
+}
+.wordmark { font-size: 34px; }
+main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); line-height: 1.18; }
+.life-title { margin: 0; font-size: 28px; line-height: 1.3; }
+.life-total { font-size: clamp(38px, 12vw, 60px); line-height: 1.14; overflow-wrap: anywhere; }
+.life-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px;
+  padding: 10px 0; font-size: 16px; font-weight: 550; text-align: left; cursor: pointer;
+}
+.life-row + .life-row { border-top: 1px solid var(--line); }
+.life-row:active { background: var(--fill); }
+.life-note { display: block; color: var(--muted); font: 450 13px/1.5 'Figtree Variable', sans-serif; }
+.life-value { font-size: clamp(17px, 5vw, 21px); overflow-wrap: anywhere; max-width: 47%; }
+.life-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0;
+  background: #add3df; color: #052d2f; border-radius: 50%;
+}
+.life-row:nth-of-type(3n+2) .life-icon { background: #ffcb62; }
+.life-row:nth-of-type(3n) .life-icon { background: #ff9774; }
+.coast-header, .coast-hero { background: var(--life-sea); color: #fff6e3; }
+.coast-header .wordmark, .coast-header button, .coast-header .text-ink { color: #fff6e3; }
+.coast-header .ring-bg { --tw-ring-color: var(--life-sea); }
+.coast-hero { padding-top: 16px; position: relative; }
+.coast-hero .life-total { font-size: clamp(50px, 17vw, 82px); }
+.coast-art {
+  aspect-ratio: 2; background: var(--life-coast) center / 100% 100% no-repeat;
+  position: relative; margin-bottom: 4px; pointer-events: none;
+}
+.coast-art::after {
+  content: ''; position: absolute; inset: -1px 0;
+  background: linear-gradient(var(--life-sea), transparent 16%, transparent 88%, var(--bg) 99%);
+}
+.peak-art {
+  background: url('/landscapes/peaks.webp') center / 100% 100%;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(transparent, black 18%, black 85%, transparent);
+}
+[data-theme="dark"] .peak-art { filter: invert(1) hue-rotate(160deg); mix-blend-mode: screen; }
+.chapter-art {
+  aspect-ratio: 3.15; background: url('/landscapes/chapters.webp') center 1% / 100% auto no-repeat;
+  border-radius: 18px; margin-bottom: 20px;
+}
+.chapter-art.sunrise { background-position: center 50%; }
+.chapter-art.cottage { background-position: center 99%; }
+[data-theme="dark"] .chapter-art { filter: brightness(.75); }
+.seg, .seg > button { border-radius: 25px; }
+.seg > button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@media (min-width: 1024px) {
+  .coast-hero { padding-top: 32px; }
+  .life-home .life-total { font-size: clamp(44px, 5.4vw, 68px); }
+}

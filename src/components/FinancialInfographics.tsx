@@ -7,7 +7,7 @@ import { moneyFlow, runwayCosts, Stream, yearAhead } from '@/lib/infographics'
 type Flow = ReturnType<typeof moneyFlow>
 
 // Each ribbon keeps the same thickness at the edge and at the household pool.
-// The space between ribbons keeps small amounts easy to tap.
+// Labelled buttons also expose thin ribbons to keyboard and touch users.
 function ribbons(streams: Stream[], height: number, scale: number) {
   const total = streams.reduce((s, row) => s + row.amount * scale, 0)
   const gap = (height - total) / streams.length
@@ -17,7 +17,7 @@ function ribbons(streams: Stream[], height: number, scale: number) {
     const edge = centre - (height - total) / 2 + gap * (i + 0.5)
     const path = `M0 ${edge} C48 ${edge} 52 ${centre} 100 ${centre} v${width} C52 ${centre + width} 48 ${edge + width} 0 ${edge + width}Z`
     centre += width
-    return { row, path, size: gap + width }
+    return { row, path }
   })
 }
 
@@ -25,38 +25,39 @@ export function MoneyFlow({ flow }: { flow: Flow }) {
   const [selected, select] = useState<string>()
   const { sources, uses } = flow
   if (!sources.length || !uses.length) return null
-  const height = 94 + Math.max(sources.length, uses.length) * 52
-  const scale = 94 / sources.reduce((s, row) => s + row.amount, 0)
+  const height = 152
+  const scale = 106 / sources.reduce((s, row) => s + row.amount, 0)
   const sides = [ribbons(sources, height, scale), ribbons(uses, height, scale)]
   const active = sides.flat().find(({ row }) => row.colour === selected)?.row
+  const toggle = (row: Stream) => select(active === row ? undefined : row.colour)
+  const entry = (row: Stream) => (
+    <button key={row.colour} style={{ height: 48 }} aria-pressed={active === row}
+      onClick={() => toggle(row)}
+      className="flex items-center gap-2 min-w-0 w-full text-left px-1 text-body cursor-pointer aria-pressed:bg-fill">
+      <span className="w-3 h-3 rounded-full shrink-0" style={{ background: `var(--${row.colour})` }} />
+      <span className="flex-1 truncate">{row.label}</span>
+      <span className="font-semibold num">{fmt(row.amount)}</span>
+    </button>
+  )
   return (
-    <section className="card p-4 mb-3">
-      <h2 className="section-label m-0">Money flow</h2>
-      <div className="mt-1 text-label text-muted">Planned household income this month</div>
-      <div className="text-[26px] font-semibold num">{fmt(flow.income)}</div>
-      <div className="grid grid-cols-2 my-2">
+    <section className="mt-5 mb-4" aria-label="Household money flow">
+      <div className="flex justify-between items-baseline">
+        <h2 className="text-lead font-semibold">Planned income</h2>
+        <span className="life-title">{fmt(flow.income)}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-3 text-label">{sources.map(entry)}</div>
+      <div className="flex my-3" aria-hidden="true">
         {sides.map((side, index) => (
-          <div key={index} className={`flex min-w-0 ${index ? 'flex-row-reverse' : ''}`}>
-            <div className="flex-1 min-w-0">
-              {side.map(({ row, size }) => (
-                <button key={row.colour} style={{ height: size }} aria-pressed={active === row}
-                  onClick={() => select(active === row ? undefined : row.colour)}
-                  className={`block w-full px-1 rounded-lg text-label cursor-pointer ${index ? 'text-right' : 'text-left'} ${active === row ? 'bg-fill' : ''}`}>
-                  <span className="block truncate">{row.label}</span>
-                  <span className="block num font-semibold text-ink break-all">{fmt(row.amount)}</span>
-                </button>
-              ))}
-            </div>
-            <svg aria-hidden="true" className="w-[30%] shrink-0" style={{ height, transform: index ? 'scaleX(-1)' : undefined }}
-              viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
-              {side.map(({ row, path }) => (
-                <path key={row.colour} d={path} fill={`var(--${row.colour})`} opacity={active && active !== row ? 0.25 : 0.85}
-                  className="cursor-pointer" onClick={() => select(active === row ? undefined : row.colour)} />
-              ))}
-            </svg>
-          </div>
+          <svg key={index} className="w-1/2" style={{ height, transform: index ? 'scaleX(-1)' : undefined }}
+            viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
+            {side.map(({ row, path }) => (
+              <path key={row.colour} d={path} fill={`var(--${row.colour})`} opacity={active && active !== row ? 0.3 : 0.95}
+                className="cursor-pointer" onClick={() => toggle(row)} />
+            ))}
+          </svg>
         ))}
       </div>
+      <div className="divide-y divide-line">{uses.map(entry)}</div>
       <div aria-live="polite" className="border-t border-line pt-3 text-label">
         {active ? <>
           <div className="flex justify-between gap-2 font-semibold"><span className="break-words min-w-0">{active.label}</span>{fmt(active.amount)}</div>
@@ -95,7 +96,7 @@ export function RunwayComparison({ flow, cash }: { flow: Flow; cash: number }) {
       <p className="text-label m-0">{fmt(cash)} in cash, savings accounts and cash ISAs. Assumes immediate access and repeats this month’s scheduled costs, excluding one-offs and new savings.</p>
       <details className="mt-2 text-label">
         <summary className="cursor-pointer leading-[44px] font-semibold">Review essential costs</summary>
-        <p className="text-muted mt-0">Debt payments always count. Only expenses marked discretionary start unchecked. Changes here apply until you leave Analysis.</p>
+        <p className="text-muted mt-0">Debt payments always count. Only expenses marked discretionary start unchecked. Changes here apply until you leave Insights.</p>
         {flow.bills.map(b => (
           <label key={b.id} className="flex items-center gap-2 min-h-[48px] border-t border-line cursor-pointer">
             <input type="checkbox" className="w-4 h-4 shrink-0 accent-ink" checked={choices[b.id] ?? b.essential}

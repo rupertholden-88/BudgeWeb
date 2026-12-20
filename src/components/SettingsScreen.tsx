@@ -372,7 +372,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
               </div>
             </div>
             <p className="text-label text-muted mt-2 mb-0 leading-relaxed">
-              {keyLength} characters. Used only for the financial health check on Analysis, and only for your own account.
+              {keyLength} characters. Used only for the financial health check on Insights, and only for your own account.
               {keyLength != null && keyLength < 90 && (
                 <span className="text-negative"> An Anthropic key is normally ~108 characters, so this one looks truncated — try copying it again.</span>
               )}

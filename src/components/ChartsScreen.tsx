@@ -11,7 +11,7 @@ import { ShieldCheck, AlertTriangle, Scale, TrendingUp, TrendingDown, CalendarCl
 import { insurancePolicies, insuranceGaps } from '@/lib/insurance'
 import { StatCard } from './ui'
 import CombineCards from './CombineCards'
-import { MoneyFlow, RunwayComparison, YearAhead } from './FinancialInfographics'
+import { RunwayComparison, YearAhead } from './FinancialInfographics'
 import { cashReserve, moneyFlow, yearAhead } from '@/lib/infographics'
 import JointHistory from './JointHistory'
 import AnalysisIncomeTracker from './AnalysisIncomeTracker'
@@ -518,7 +518,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   if (!flow.uses.length) {
     return (
       <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
-        <h1 className="text-[30px] leading-9 font-semibold mt-0 mb-4">Analysis</h1>
+        <h1 className="text-[30px] leading-9 font-semibold mt-0 mb-4">Insights</h1>
         <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
         <YearAhead months={calendar} />
         <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
@@ -528,7 +528,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
 
   return (
     <div className="h-full overflow-y-auto px-5 pt-2 pb-[calc(32px+env(safe-area-inset-bottom))]">
-      <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] mt-0 mb-4">Analysis</h1>
+      <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] mt-0 mb-4">Insights</h1>
 
       {/* Headline stats */}
       <div className="grid grid-cols-3 gap-2 mb-4">
@@ -555,7 +555,6 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
       <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
 
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
-      <MoneyFlow flow={flow} />
       <YearAhead months={calendar} />
       <JointHistory data={data} />
 

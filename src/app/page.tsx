@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { useBudget } from '@/hooks/useBudget'
+import HomeScreen from '@/components/HomeScreen'
 import BudgetScreen from '@/components/BudgetScreen'
 import WealthScreen from '@/components/WealthScreen'
 import MortgagePlanner from '@/components/MortgagePlanner'
@@ -10,24 +11,26 @@ import Brand from '@/components/Brand'
 import SettingsScreen from '@/components/SettingsScreen'
 import { TabFilter } from '@/lib/models'
 import { needsAttention } from '@/lib/attention'
-import { Wallet, BarChart3, Landmark, Settings as Cog, User, CheckCircle, CalendarClock, Compass } from 'lucide-react'
+import { Home, PieChart, BarChart3, Landmark, Settings as Cog, User, CheckCircle, CalendarClock, Compass } from 'lucide-react'
 
 const AdvisorScreen = dynamic(() => import('@/components/AdvisorScreen'))
 const ChartsScreen = dynamic(() => import('@/components/ChartsScreen'))
 const InsuranceScreen = dynamic(() => import('@/components/InsuranceScreen'))
 const RenewalsScreen = dynamic(() => import('@/components/RenewalsScreen'))
 
-type Screen = 'advisor' | 'budget' | 'charts' | 'wealth' | 'renewals' | 'settings' | 'insurance'
+type Screen = 'home' | 'advisor' | 'budget' | 'charts' | 'wealth' | 'renewals' | 'settings' | 'insurance'
 
 const NAV = [
-  { id: 'budget'   as Screen, label: 'Budget',   Icon: Wallet },
-  { id: 'charts'   as Screen, label: 'Analysis', Icon: BarChart3 },
-  { id: 'wealth'   as Screen, label: 'Wealth',   Icon: Landmark },
+  { id: 'home' as Screen, label: 'Home', Icon: Home },
+  { id: 'budget' as Screen, label: 'Budget', Icon: PieChart },
+  { id: 'wealth' as Screen, label: 'Wealth', Icon: Landmark },
+  { id: 'charts' as Screen, label: 'Insights', Icon: BarChart3 },
   { id: 'renewals' as Screen, label: 'Renewals', Icon: CalendarClock },
   { id: 'advisor' as Screen, label: 'Advisor', Icon: Compass },
 ]
 
-const SCREEN_ORDER = NAV.map(item => item.id)
+const PRIMARY = NAV.slice(0, 4)
+const SCREEN_ORDER = PRIMARY.map(item => item.id)
 
 
 function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
@@ -44,9 +47,12 @@ function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
     onDone()
   }
   return (
-    <div className="h-[100dvh] flex flex-col items-center justify-center p-8 bg-surface">
-      <h1 className="font-serif text-4xl m-0 mb-2 text-ink">Budge</h1>
-      <p className="text-muted text-lead mb-10 text-center">A shared household budget for two.</p>
+    <div className="h-[100dvh] overflow-y-auto flex flex-col items-center px-5 pb-10 bg-bg">
+      <div className="coast-hero w-[100vw] max-w-[560px] text-center pt-10">
+        <h1 className="font-display text-5xl m-0">Budge.</h1>
+        <div className="coast-art" aria-hidden="true" />
+      </div>
+      <p className="text-muted text-lead mb-4 text-center">Your financial life, together.</p>
       <div className="card w-full max-w-[360px] p-6">
         <div className="text-body font-semibold mb-1">Who's using Budge?</div>
         <p className="text-xs text-muted mb-4 mt-0">
@@ -104,7 +110,7 @@ function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
 
 export default function HomePage() {
   const budget = useBudget()
-  const [screen, setScreen] = useState<Screen>('budget')
+  const [screen, setScreen] = useState<Screen>('home')
   const [tab, setTab] = useState<TabFilter>('ALL')
   const [focusPropertyId, setFocusPropertyId] = useState<string | null>(null)
   // Insurance isn't a tab: it opens from Renewals, Wealth or Budget and goes back there.
@@ -152,6 +158,7 @@ export default function HomePage() {
     if (dt > 500 || Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.75) return
     if (screen === 'insurance') return
     const idx = SCREEN_ORDER.indexOf(screen)
+    if (idx < 0) return
     if (dx < 0 && idx < SCREEN_ORDER.length - 1) setScreen(SCREEN_ORDER[idx + 1])
     if (dx > 0 && idx > 0) setScreen(SCREEN_ORDER[idx - 1])
   }
@@ -269,7 +276,7 @@ export default function HomePage() {
       </aside>
 
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
-        <header className="lg:hidden shrink-0 px-5 pt-[max(12px,env(safe-area-inset-top))] pb-1">
+        <header className={`lg:hidden shrink-0 px-5 pt-[max(12px,env(safe-area-inset-top))] pb-1 ${screen === 'home' ? 'coast-header' : ''}`}>
           <div className="mx-auto w-full max-w-[600px] flex items-center justify-between min-h-[56px]">
             <Brand />
             <div className="flex items-center gap-1">{account}{settingsButton}</div>
@@ -284,7 +291,14 @@ export default function HomePage() {
           onTouchEnd={handleTouchEnd}
         >
           {/* A comfortable column on tablets; wider, two-column screens on desktop. */}
-          <div key={screen} className="h-full mx-auto w-full max-w-[640px] lg:max-w-[1080px] lg:pt-6 screen-enter">
+          <div key={screen} className={`h-full mx-auto w-full lg:max-w-[1080px] lg:pt-6 screen-enter ${screen === 'home' ? '' : 'max-w-[640px]'}`}>
+            {screen === 'home' && <HomeScreen budget={budget} open={target => {
+              if (target === 'insurance') return openInsurance('home')
+              if (target === 'budget') setTab('ALL')
+              if (target === 'pensions') setFocusWealthSection('pensions')
+              if (target === 'borrowing') setFocusBorrowing(true)
+              setScreen(target === 'pensions' || target === 'borrowing' ? 'wealth' : target)
+            }} />}
             {screen === 'budget'   && <BudgetScreen   budget={budget} tab={activeTab} onTabChange={setTab} onNavigateToDebts={() => { setFocusBorrowing(true); setScreen('wealth') }} onOpenInsurance={id => openInsurance('budget', id)} onOpenRenewals={() => setScreen('renewals')} onToast={showToast} />}
             {screen === 'charts'   && <ChartsScreen   budget={budget} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
             {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onSavePayslip={budget.savePayslip} onSavePayslipBatch={budget.savePayslipBatch} onDeletePayslip={budget.deletePayslip} onUpdateItemAmount={budget.updateItemAmount} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
@@ -298,18 +312,18 @@ export default function HomePage() {
           </div>
         </main>
 
-        <nav aria-label="Main navigation" className="lg:hidden bg-bg border-t border-line shrink-0 pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Main navigation" className="lg:hidden bg-bg border-t border-line rounded-t-panel shrink-0 pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto w-full max-w-[640px] flex">
-            {NAV.map(({ id, label, Icon }) => (
+            {PRIMARY.map(({ id, label, Icon }) => (
               <button
                 key={id}
                 onClick={() => setScreen(id)}
                 aria-current={navScreen === id ? 'page' : undefined}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 pt-2 pb-1.5 min-h-[56px] cursor-pointer text-caption ${navScreen === id ? 'text-ink font-semibold' : 'text-muted font-medium'}`}
+                className={`flex-1 flex flex-col items-center justify-center gap-1 pt-2 pb-1.5 min-h-[64px] cursor-pointer text-label ${navScreen === id ? 'text-ink font-semibold' : 'text-muted font-medium'}`}
               >
                 <span className="relative flex">
                   <Icon size={22} strokeWidth={navScreen === id ? 2.1 : 1.75} aria-hidden="true" />
-                  {badge(id)}
+                  {id === 'home' ? badge('renewals') : badge(id)}
                 </span>
                 {label}
               </button>
