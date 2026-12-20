@@ -11,6 +11,8 @@ import { ShieldCheck, AlertTriangle, Scale, TrendingUp, TrendingDown, CalendarCl
 import { insurancePolicies, insuranceGaps } from '@/lib/insurance'
 import { StatCard } from './ui'
 import CombineCards from './CombineCards'
+import { MoneyFlow, RunwayComparison, YearAhead } from './FinancialInfographics'
+import { cashReserve, moneyFlow, yearAhead } from '@/lib/infographics'
 import JointHistory from './JointHistory'
 import AnalysisIncomeTracker from './AnalysisIncomeTracker'
 
@@ -384,16 +386,10 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   const n2 = data.nameRupert || 'Person 2'
 
   // ── Runway ────────────────────────────────────────────────────────────────
-  const liquidAssets = useMemo(() =>
-    (['NIAMH', 'RUPERT', 'JOINT'] as Owner[]).reduce((acc, owner) => {
-      const snap = data.savingsHistory.find(s => s.owner === owner && s.date.slice(0, 7) === today)
-      const assets = (Array.isArray(snap?.assets) ? snap!.assets : []).filter((a: any) => a.type !== 'PENSION')
-      return acc + assets.reduce((a, i) => a + (i.amount || 0), 0)
-    }, 0)
-  , [data.savingsHistory, today])
-
-  const monthlyOutgoings = totals.totalExp // already includes debt payments
-  const runway = monthlyOutgoings > 0 ? liquidAssets / monthlyOutgoings : null
+  const flow = moneyFlow(data)
+  const calendar = yearAhead(data)
+  const cash = cashReserve(data, today)
+  const runway = cash != null && flow.outgoings > 0 ? cash / flow.outgoings : null
 
   // ── Debt payoff ───────────────────────────────────────────────────────────
   // Mortgages are kept apart: a 25-year home loan isn't "debt to clear", and
@@ -519,11 +515,12 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   // Anything inside the switching window, plus anything already lapsed.
   const dueSoon = renewals.filter(r => r.days <= 60)
 
-  if (totals.totalInc === 0 && totals.totalExp === 0) {
+  if (!flow.uses.length) {
     return (
       <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
         <h1 className="text-[30px] leading-9 font-semibold mt-0 mb-4">Analysis</h1>
         <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
+        <YearAhead months={calendar} />
         <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
       </div>
     )
@@ -538,7 +535,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
         <StatCard
           label="Runway"
           value={runway != null ? `${runway.toFixed(1)} mo` : '—'}
-          sub={runway != null ? (runway >= 6 ? 'Healthy cover' : runway >= 3 ? 'Building up' : 'Below 3 months') : 'Add assets'}
+          sub={runway != null ? (runway >= 6 ? 'Healthy cover' : runway >= 3 ? 'Building up' : 'Below 3 months') : cash == null ? 'Add cash' : 'Add costs'}
           intent={runway == null ? 'neutral' : runway >= 6 ? 'positive' : runway >= 3 ? 'neutral' : 'negative'}
         />
         <StatCard
@@ -558,6 +555,8 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
       <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
 
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
+      <MoneyFlow flow={flow} />
+      <YearAhead months={calendar} />
       <JointHistory data={data} />
 
       {/* Time-sensitive first: 0% expiries, then renewals; then Fair Share,
@@ -717,39 +716,11 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
 
       <FinancialHealthCard data={data} totals={totals} user={user} recordFinancialHealthRun={recordFinancialHealthRun} />
 
-      {/* Runway detail */}
-      {runway != null && liquidAssets > 0 && (
-        <SectionCard
-          title="Runway"
-          sub="How long your savings would cover outgoings with no income"
-          icon={<ShieldCheck size={14} />}
-        >
-          <div className="flex items-baseline gap-2 mb-3">
-            <span className={`font-serif text-3xl font-bold tabular-nums leading-none ${runway >= 6 ? 'text-positive' : runway >= 3 ? 'text-ink' : 'text-negative'}`}>
-              {runway.toFixed(1)}
-            </span>
-            <span className="text-sm text-muted">months of cover</span>
-          </div>
-
-          <div className="h-[7px] bg-surface rounded-full overflow-hidden mb-1.5">
-            <div
-              className={`h-full rounded-full transition-[width] duration-700 ${runway >= 6 ? 'bg-positive' : runway >= 3 ? 'bg-savings-text' : 'bg-negative'}`}
-              style={{ width: `${Math.min(100, (runway / 6) * 100)}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-caption text-muted mb-3">
-            <span>0</span><span>3 months</span><span>6 months</span>
-          </div>
-
-          <div className="flex justify-between text-xs pt-2.5 border-t border-border">
-            <span className="text-muted">Liquid savings</span>
-            <span className="tabular-nums font-semibold text-ink">{fmt(liquidAssets)}</span>
-          </div>
-          <div className="flex justify-between text-xs mt-1">
-            <span className="text-muted">Monthly outgoings</span>
-            <span className="tabular-nums font-semibold text-expense-text">{fmt(monthlyOutgoings)}</span>
-          </div>
-          <p className="text-caption text-muted mt-2 mb-0">Pensions excluded — not accessible in an emergency.</p>
+      {flow.outgoings > 0 && (
+        <SectionCard title="Runway" sub="How long your savings could last without income" icon={<ShieldCheck size={14} />}>
+          {cash == null
+            ? <p className="text-label text-muted">Add a cash, savings account or cash ISA balance in Wealth to compare spending scenarios.</p>
+            : <RunwayComparison flow={flow} cash={cash} />}
         </SectionCard>
       )}
 
