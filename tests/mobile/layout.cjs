@@ -77,7 +77,7 @@ async function check(browser, engine, width, height, dark=false) {
         await schedule.tap()
         const dates = page.getByRole('dialog',{name:'Full 60-day schedule'})
         await dates.waitFor()
-        assert.ok(await dates.getByText('Council tax',{exact:true}).count() >= 2)
+        assert.ok(await dates.getByRole('listitem').filter({hasText:'Council tax'}).count() >= 2)
         await dates.getByRole('button',{name:'Close'}).tap()
         await dates.waitFor({state:'hidden'})
         await schedule.waitFor()
