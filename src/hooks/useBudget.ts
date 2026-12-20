@@ -292,6 +292,12 @@ export function useBudget() {
     mutate(b => ({ ...b, categories: b.categories.filter(c => c.key !== catKey) }))
   }
 
+  const setRunwayEssential = (key: string, id: string, runwayEssential: boolean) => {
+    mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== key ? c : {
+      ...c, items: c.items.map(i => i.id === id ? { ...i, runwayEssential } : i),
+    }) }))
+  }
+
   const updateItemAmount = (catKey: string, itemId: string, amount: number) => {
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey ? c : { ...c, items: c.items.map(i => i.id === itemId ? { ...i, amount } : i) }) }))
   }
@@ -727,7 +733,7 @@ export function useBudget() {
     signIn, signOutUser, recordIsaAmount, updateChildcarePlan,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
-    savePayslip, savePayslipBatch, deletePayslip, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
+    savePayslip, savePayslipBatch, deletePayslip, updateItemPaymentSchedule, setRunwayEssential, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
     updateGrossIncome, updatePayday, addProperty, updateProperty, updatePropertyEnergy, deleteProperty,
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,

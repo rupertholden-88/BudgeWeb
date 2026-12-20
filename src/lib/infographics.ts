@@ -15,7 +15,7 @@ export function moneyFlow(data: BudgetData, now = new Date()) {
   const totals = calcTotals(data, { now })
   const items = data.categories.flatMap(c => c.items.map(item => ({
     label: item.label, group: c.label + ' · ' + ownerLabel(data, c.owner), amount: itemAmountForMonth(item, now),
-    owner: c.owner, type: c.type, id: item.id, essential: item.priority !== 'DISCRETIONARY',
+    owner: c.owner, type: c.type, id: item.id,
   }))).filter(row => row.amount !== 0)
   const bills = items.filter(i => i.type === 'EXPENSE')
   const savings = items.filter(i => i.type === 'SAVINGS')
@@ -41,16 +41,6 @@ export function moneyFlow(data: BudgetData, now = new Date()) {
   ]
   return { sources: sources.filter(s => s.amount > 0), uses: uses.filter(s => s.amount > 0),
     income: totals.totalInc, bills, debt: totals.totalDebt, outgoings: sum(bills) + totals.totalDebt }
-}
-
-export function cashReserve(data: BudgetData, month: string) {
-  const cash = data.savingsHistory.filter(s => s.date.slice(0, 7) === month)
-    .flatMap(s => s.assets).filter(a => ['CASH', 'CASH_ISA', 'SAVINGS_ACCOUNT'].includes(a.type))
-  return cash.length ? Math.max(0, sum(cash)) : null
-}
-
-export function runwayCosts(flow: ReturnType<typeof moneyFlow>, choices: Record<string, boolean>) {
-  return flow.debt + sum(flow.bills.filter(b => choices[b.id] ?? b.essential))
 }
 
 type Milestone = { date: string; title: string; detail: string }

@@ -7,12 +7,14 @@ import { buildFinancialSummary, hashSummary } from '@/lib/financialSummary'
 import { householdPayslipTimeline } from '@/lib/payslipHistory'
 import { useApiKey } from '@/hooks/useApiKey'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { ShieldCheck, AlertTriangle, Scale, TrendingUp, TrendingDown, CalendarClock, Sparkles, KeyRound, Zap, Shield, ChevronRight } from 'lucide-react'
+import { AlertTriangle, Scale, TrendingUp, TrendingDown, CalendarClock, Sparkles, KeyRound, Zap, Shield, ChevronRight } from 'lucide-react'
 import { insurancePolicies, insuranceGaps } from '@/lib/insurance'
 import { StatCard } from './ui'
 import CombineCards from './CombineCards'
-import { RunwayComparison, YearAhead } from './FinancialInfographics'
-import { cashReserve, moneyFlow, yearAhead } from '@/lib/infographics'
+import { YearAhead } from './FinancialInfographics'
+import { moneyFlow, yearAhead } from '@/lib/infographics'
+import SafetyNet, { duration } from './SafetyNet'
+import { safetyNet } from '@/lib/runway'
 import JointHistory from './JointHistory'
 import AnalysisIncomeTracker from './AnalysisIncomeTracker'
 
@@ -388,8 +390,9 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   // ── Runway ────────────────────────────────────────────────────────────────
   const flow = moneyFlow(data)
   const calendar = yearAhead(data)
-  const cash = cashReserve(data, today)
-  const runway = cash != null && flow.outgoings > 0 ? cash / flow.outgoings : null
+  const plan = safetyNet(data)
+  const runway = plan.normal.months
+  const safety = <SafetyNet budget={budget} plan={plan} onOpenWealth={onOpenWealth} onOpenBudget={onOpenBudget} />
 
   // ── Debt payoff ───────────────────────────────────────────────────────────
   // Mortgages are kept apart: a 25-year home loan isn't "debt to clear", and
@@ -523,6 +526,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
     return (
       <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
         {heading}
+        {safety}
         <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
         <YearAhead months={calendar} />
         <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
@@ -538,8 +542,8 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
       <div className="insight-stats grid grid-cols-3 gap-2 mb-4">
         <StatCard
           label="Runway"
-          value={runway != null ? `${runway.toFixed(1)} mo` : '—'}
-          sub={runway != null ? (runway >= 6 ? 'Healthy cover' : runway >= 3 ? 'Building up' : 'Below 3 months') : cash == null ? 'Add cash' : 'Add costs'}
+          value={runway != null ? `${duration(runway)} mo` : '—'}
+          sub={runway != null ? 'usual costs' : plan.cash == null ? 'Add cash' : 'Add costs'}
           intent={runway == null ? 'neutral' : runway >= 6 ? 'positive' : runway >= 3 ? 'neutral' : 'negative'}
         />
         <StatCard
@@ -556,6 +560,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
         />
       </div>
 
+      {safety}
       <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
 
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
@@ -717,14 +722,6 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
 
       <FinancialHealthCard data={data} totals={totals} user={user} recordFinancialHealthRun={recordFinancialHealthRun} />
 
-      {flow.outgoings > 0 && (
-        <SectionCard title="Runway" sub="How long your savings could last without income" icon={<ShieldCheck size={14} />}>
-          {cash == null
-            ? <p className="text-label text-muted">Add a cash, savings account or cash ISA balance in Wealth to compare spending scenarios.</p>
-            : <RunwayComparison flow={flow} cash={cash} />}
-        </SectionCard>
-      )}
-
       {/* Net interest position */}
       {(interestPosition.earned > 0 || interestPosition.paid > 0 || interestPosition.mortgagePaid > 0) && (
         <SectionCard
@@ -753,7 +750,7 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
           <p className="text-label text-muted mt-3 pt-3 border-t border-border mb-0 leading-snug">
             {interestPosition.paid > interestPosition.earned
               ? runway != null && runway >= 3
-                ? `Your debts cost ${fmt(interestPosition.paid)}/mo in interest, more than your savings earn. With ${runway.toFixed(1)} months of cover in the bank, putting spare cash towards the highest-rate debt is likely the better use of it.`
+                ? `Your debts cost ${fmt(interestPosition.paid)}/mo in interest, more than your savings earn. With ${duration(runway)} months of cover in the bank, putting spare cash towards the highest-rate debt is likely the better use of it.`
                 : `Your debts cost ${fmt(interestPosition.paid)}/mo in interest, more than your savings earn — but keep at least 3 months of outgoings as an emergency fund before using savings to pay debt down.`
               : interestPosition.paid > 0
                 ? `Your savings out-earn your debt costs by ${fmt(interestPosition.net)}/mo — ${fmt(interestPosition.net * 12)} a year.`

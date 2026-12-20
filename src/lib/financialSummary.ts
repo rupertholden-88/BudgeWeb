@@ -1,3 +1,4 @@
+import { safetyNet } from './runway'
 import { BudgetData, Totals, Owner, daysUntil, upcomingRenewals, householdCostSplit, ageInYears, ageInMonths, propertySummaries, netWorth, debtPayoff, isMortgage, monthlyInterest, isCapped, blendedAer } from './models'
 import { householdPayslipTimeline, ownerPayslips, summarizePayslips } from './payslipHistory'
 
@@ -39,7 +40,7 @@ export interface FinancialSummary {
     perPerson: { paidAloneForHousehold: number; totalContribution: number; pctOfOwnIncome: number; income: number }[]
   } | null
   assets: {
-    liquidTotal: number
+    liquidTotal: number | null
     pensionsTotal: number
     /** Individually held pots, same person order as incomeSplitPct. */
     pensionsPerPerson: number[]
@@ -106,11 +107,8 @@ export interface FinancialSummary {
 export function buildFinancialSummary(data: BudgetData, totals: Totals): FinancialSummary {
   const today = new Date().toISOString().slice(0, 7)
 
-  const liquidTotal = (['NIAMH', 'RUPERT', 'JOINT'] as Owner[]).reduce((acc, owner) => {
-    const snap = data.savingsHistory.find(s => s.owner === owner && s.date.slice(0, 7) === today)
-    const assets = (Array.isArray(snap?.assets) ? snap!.assets : []).filter((a: any) => a.type !== 'PENSION')
-    return acc + assets.reduce((a, i) => a + (i.amount || 0), 0)
-  }, 0)
+  const plan = safetyNet(data)
+  const liquidTotal = plan.cash
 
   // Pensions are individually held — a pot belonging to one partner is not
   // shared retirement provision, so keep them attributed rather than summed.
@@ -155,7 +153,7 @@ export function buildFinancialSummary(data: BudgetData, totals: Totals): Financi
   const totalExpenses = totals.totalExp
   const leftover = totals.net
   const savingsRatePct = totals.totalInc > 0 ? Math.round((totals.totalSav / totals.totalInc) * 100) : 0
-  const runwayMonths = totalExpenses > 0 ? Math.round((liquidTotal / totalExpenses) * 10) / 10 : null
+  const runwayMonths = plan.essentials.months == null ? null : Math.floor(plan.essentials.months * 10) / 10
 
   const incomes = [totals.incN, totals.incR].filter(v => v > 0)
   const incomeSum = incomes.reduce((a, b) => a + b, 0)

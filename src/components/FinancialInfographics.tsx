@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { fmt } from '@/lib/models'
-import { moneyFlow, runwayCosts, Stream, yearAhead } from '@/lib/infographics'
+import { moneyFlow, Stream, yearAhead } from '@/lib/infographics'
 
 type Flow = ReturnType<typeof moneyFlow>
 
@@ -111,42 +111,6 @@ export function MoneyFlow({ flow, onEdit }: { flow: Flow; onEdit?: () => void })
       </button>}
       <p className="text-caption text-muted mt-3">Tap Income or a ribbon for details. Income is pooled. One-offs follow pay periods and exclude costs paid from savings.</p>
     </section>
-  )
-}
-
-export function RunwayComparison({ flow, cash }: { flow: Flow; cash: number }) {
-  const [choices, setChoices] = useState<Record<string, boolean>>({})
-  const essentials = runwayCosts(flow, choices)
-  const longest = essentials > 0 ? cash / essentials : cash / flow.outgoings
-  return (
-    <>
-      {([['Current lifestyle', flow.outgoings], ['Essentials only', essentials]] as const).map(([label, amount], index) => (
-        <div key={label} className="mb-4">
-          <div className="flex flex-wrap gap-x-2 items-baseline justify-between">
-            <span className="text-body font-medium">{label}</span>
-            <span className="text-lead num font-semibold">{amount > 0 ? (cash / amount).toFixed(1) + ' months' : 'Select costs'}</span>
-          </div>
-          <div className="my-1.5 h-2 rounded-full bg-fill overflow-hidden">
-            <div className={`h-full rounded-full ${index ? 'bg-save' : 'bg-ink'}`}
-              style={{ width: amount && longest ? (cash / amount / longest) * 100 + '%' : 0 }} />
-          </div>
-          <div className="text-caption text-muted num">{fmt(amount)} per month</div>
-        </div>
-      ))}
-      <p className="text-label m-0">{fmt(cash)} in cash, savings accounts and cash ISAs. Assumes immediate access and repeats this month’s scheduled costs, excluding one-offs and new savings.</p>
-      <details className="mt-2 text-label">
-        <summary className="cursor-pointer leading-[44px] font-semibold">Review essential costs</summary>
-        <p className="text-muted mt-0">Debt payments always count. Only expenses marked discretionary start unchecked. Changes here apply until you leave Insights.</p>
-        {flow.bills.map(b => (
-          <label key={b.id} className="flex items-center gap-2 min-h-[48px] border-t border-line cursor-pointer">
-            <input type="checkbox" className="w-4 h-4 shrink-0 accent-ink" checked={choices[b.id] ?? b.essential}
-              onChange={e => setChoices({ ...choices, [b.id]: e.target.checked })} />
-            <span className="flex-1 min-w-0 break-words">{b.label}<span className="block text-muted text-caption">{b.group}</span></span>
-            <span className="num">{fmt(b.amount)}</span>
-          </label>
-        ))}
-      </details>
-    </>
   )
 }
 
