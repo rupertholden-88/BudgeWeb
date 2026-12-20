@@ -174,8 +174,8 @@ async function check(browser, engine, width, height, dark=false) {
         await reopen()
         assert.equal(await amount.inputValue(),'195.6')
         const touch = engine === 'chromium' ? await context.newCDPSession(page) : null
-        const pull = async (distance, body = false) => {
-          const box = await dialog.boundingBox()
+        const pull = async (distance, body = false, panel = dialog) => {
+          const box = await panel.boundingBox()
           const x = Math.round(box.x+(body ? 30 : box.width/2))
           const y = body ? Math.round((await dialog.getByText(/Would you keep paying/).boundingBox()).y+8) : Math.round(box.y+10)
           if (touch) {
@@ -202,6 +202,20 @@ async function check(browser, engine, width, height, dark=false) {
             await page.mouse.up()
           }
         }
+        const confirmation = page.getByRole('dialog',{name:'Delete Council tax?'})
+        for (const action of ['pull','back','cancel']) {
+          await pick('Delete item').tap()
+          await confirmation.waitFor()
+          await waitDepth(2)
+          if (action === 'pull') await pull(135,false,confirmation)
+          else if (action === 'back') await page.goBack()
+          else await confirmation.getByRole('button',{name:'Cancel'}).tap()
+          await confirmation.waitFor({state:'hidden'})
+          await waitDepth(1)
+          assert.equal(await amount.inputValue(),'195.6')
+          assert.ok(await pick('Delete item').isVisible())
+        }
+        await dialog.evaluate(el => el.scrollTop = 0)
         await pull(22)
         await page.waitForTimeout(300)
         assert.ok(await dialog.isVisible())

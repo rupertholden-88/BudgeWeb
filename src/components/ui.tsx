@@ -108,26 +108,134 @@ export function useModal(ref: React.RefObject<HTMLElement>, onClose: () => void)
   }, []) // eslint-disable-line
 }
 
+export function useMobileSheet(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  useModal(ref, closeSheet)
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null)
+  const settling = useRef<Animation | null>(null)
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0 || settling.current || !window.matchMedia('(max-width: 639px)').matches) return
+    if ((e.target as Element).closest('button')) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  }
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current
+    if (!start || start.id !== e.pointerId || !ref.current) return
+    const dy = e.clientY - start.y
+    ref.current.style.translate = '0 ' + (dy > Math.abs(e.clientX - start.x) ? dy : 0) + 'px'
+  }
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current
+    const sheet = ref.current
+    if (!start || start.id !== e.pointerId || !sheet) return
+    drag.current = null
+    const dy = e.clientY - start.y
+    settle(e.type === 'pointerup' && dy > Math.abs(e.clientX - start.x) ? dy : 0)
+  }
+  function settle(distance: number) {
+    const sheet = ref.current
+    if (!sheet || settling.current) return
+    const dismiss = distance >= Math.min(90, Math.max(48, sheet.clientHeight * 0.2))
+    const from = sheet.style.translate
+    sheet.style.translate = ''
+    if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (dismiss) closeSheet()
+      return
+    }
+    const animation = sheet.animate([{ translate: from }, { translate: dismiss ? '0 100%' : '0 0' }],
+      { duration: 160, easing: 'ease-out', fill: 'forwards' })
+    settling.current = animation
+    animation.onfinish = () => {
+      settling.current = null
+      animation.cancel()
+      if (dismiss && sheet.isConnected) closeSheet()
+    }
+  }
+  function closeSheet() {
+    const field = document.activeElement
+    if (field instanceof HTMLElement && ref.current?.contains(field)) field.blur()
+    onClose()
+  }
+  // Only claim a downward pull that starts at the top. Leave edge navigation,
+  // form controls, pinch zoom and gestures that began as scrolling to the OS.
+  const pull = useRef<{ x: number; y: number; active: boolean } | null>(null)
+  useEffect(() => {
+    const sheet = ref.current!
+    const finish = (distance: number) => {
+      const active = pull.current?.active
+      pull.current = null
+      if (active) settle(distance)
+    }
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return finish(0)
+      const target = event.target as Element
+      const { clientX: x, clientY: y } = event.touches[0]
+      if (drag.current || settling.current || sheet.scrollTop > 0 || window.innerWidth >= 640 ||
+          x < 24 || x > window.innerWidth - 24 || (window.visualViewport?.scale ?? 1) !== 1 ||
+          target.closest('[data-sheet-header],button,a,input,select,textarea,label,[contenteditable],[role="button"]')) return
+      for (let el = target; el && el !== sheet; el = el.parentElement!) {
+        if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return
+      }
+      pull.current = { x, y, active: false }
+    }
+    const move = (event: TouchEvent) => {
+      const origin = pull.current
+      if (!origin) return
+      if (!event.cancelable || event.touches.length !== 1) return finish(0)
+      const { clientX, clientY } = event.touches[0]
+      const dy = clientY - origin.y
+      if (!origin.active && (sheet.scrollTop > 0 || dy <= Math.abs(clientX - origin.x))) return finish(0)
+      event.preventDefault()
+      origin.active = true
+      sheet.style.translate = '0 ' + Math.max(0, dy) + 'px'
+    }
+    const end = (event: TouchEvent) => {
+      if (pull.current) finish(event.type === 'touchend' ? event.changedTouches[0].clientY - pull.current.y : 0)
+    }
+    sheet.addEventListener('touchstart', start, { passive: true })
+    sheet.addEventListener('touchmove', move, { passive: false })
+    sheet.addEventListener('touchend', end)
+    sheet.addEventListener('touchcancel', end)
+    return () => {
+      sheet.removeEventListener('touchstart', start)
+      sheet.removeEventListener('touchmove', move)
+      sheet.removeEventListener('touchend', end)
+      sheet.removeEventListener('touchcancel', end)
+    }
+  })
+  const headerProps = {
+    'data-sheet-header': true,
+    onPointerDown: startDrag, onPointerMove: moveDrag, onPointerUp: endDrag,
+    onPointerCancel: endDrag, onLostPointerCapture: endDrag,
+  }
+  return { ref, closeSheet, headerProps }
+}
+
 /** Bottom-sheet confirmation, used for every delete in the app. */
 export function ConfirmDelete({ label, detail, onConfirm, onCancel, title, confirmLabel }: {
   label: string; detail?: string; onConfirm: () => void; onCancel: () => void
   /** Overrides "Delete “label”?" and the Delete button, for removals that aren't a plain delete. */
   title?: string; confirmLabel?: string
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useModal(ref, onCancel)
+  const { ref, headerProps } = useMobileSheet(onCancel)
   // Portalled to <body> so it always sits above the tab bar and any open sheet.
   return createPortal(
-    <div className="fixed inset-0 z-[1000] bg-black/45 flex items-end sm:items-center justify-center sm:p-6" onClick={onCancel}>
+    <div className="fixed inset-0 z-[1000] bg-black/45 flex items-end sm:items-center justify-center sm:p-6" onClick={onCancel}
+      onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title ?? `Delete ${label}?`}
         tabIndex={-1}
-        className="outline-none bg-card rounded-t-2xl sm:rounded-[22px] px-5 sm:px-6 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-6 w-full max-w-[480px] sm:max-w-[420px]"
+        className="outline-none bg-card max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-[22px] px-5 sm:px-6 sm:pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-6 w-full max-w-[480px] sm:max-w-[420px]"
         onClick={e => e.stopPropagation()}
       >
+        <div {...headerProps} className="sticky top-0 bg-card -mx-5 py-3 touch-none select-none sm:hidden" aria-hidden="true">
+          <div className="w-10 h-1 rounded-full bg-line-2 mx-auto" />
+        </div>
         <div className="text-lead font-semibold mb-1 break-words">{title ?? <>Delete &ldquo;{label}&rdquo;?</>}</div>
         <div className="text-body text-muted mb-5">{detail ?? "This can't be undone."}</div>
         <div className="flex flex-col gap-2">
