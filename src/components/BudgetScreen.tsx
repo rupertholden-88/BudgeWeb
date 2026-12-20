@@ -212,8 +212,12 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     if (!start || start.id !== e.pointerId || !sheet) return
     drag.current = null
     const dy = e.clientY - start.y
-    const dismiss = e.type === 'pointerup' && dy > Math.abs(e.clientX - start.x)
-      && dy >= Math.min(90, Math.max(48, sheet.clientHeight * 0.2))
+    settle(e.type === 'pointerup' && dy > Math.abs(e.clientX - start.x) ? dy : 0)
+  }
+  function settle(distance: number) {
+    const sheet = ref.current
+    if (!sheet || settling.current) return
+    const dismiss = distance >= Math.min(90, Math.max(48, sheet.clientHeight * 0.2))
     const from = sheet.style.translate
     sheet.style.translate = ''
     if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -234,6 +238,53 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     if (field instanceof HTMLElement && ref.current?.contains(field)) field.blur()
     onClose()
   }
+  // Only claim a downward pull that starts at the top. Leave edge navigation,
+  // form controls, pinch zoom and gestures that began as scrolling to the OS.
+  const pull = useRef<{ x: number; y: number; active: boolean } | null>(null)
+  useEffect(() => {
+    const sheet = ref.current!
+    const finish = (distance: number) => {
+      const active = pull.current?.active
+      pull.current = null
+      if (active) settle(distance)
+    }
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return finish(0)
+      const target = event.target as Element
+      const { clientX: x, clientY: y } = event.touches[0]
+      if (drag.current || settling.current || sheet.scrollTop > 0 || window.innerWidth >= 640 ||
+          x < 24 || x > window.innerWidth - 24 || (window.visualViewport?.scale ?? 1) !== 1 ||
+          target.closest('[data-sheet-header],button,a,input,select,textarea,label,[contenteditable],[role="button"]')) return
+      for (let el = target; el && el !== sheet; el = el.parentElement!) {
+        if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return
+      }
+      pull.current = { x, y, active: false }
+    }
+    const move = (event: TouchEvent) => {
+      const origin = pull.current
+      if (!origin) return
+      if (!event.cancelable || event.touches.length !== 1) return finish(0)
+      const { clientX, clientY } = event.touches[0]
+      const dy = clientY - origin.y
+      if (!origin.active && (sheet.scrollTop > 0 || dy <= Math.abs(clientX - origin.x))) return finish(0)
+      event.preventDefault()
+      origin.active = true
+      sheet.style.translate = '0 ' + Math.max(0, dy) + 'px'
+    }
+    const end = (event: TouchEvent) => {
+      if (pull.current) finish(event.type === 'touchend' ? event.changedTouches[0].clientY - pull.current.y : 0)
+    }
+    sheet.addEventListener('touchstart', start, { passive: true })
+    sheet.addEventListener('touchmove', move, { passive: false })
+    sheet.addEventListener('touchend', end)
+    sheet.addEventListener('touchcancel', end)
+    return () => {
+      sheet.removeEventListener('touchstart', start)
+      sheet.removeEventListener('touchmove', move)
+      sheet.removeEventListener('touchend', end)
+      sheet.removeEventListener('touchcancel', end)
+    }
+  })
   // Safari shrinks the visual viewport when the keyboard opens, even if dvh stays fixed.
   useEffect(() => {
     const viewport = window.visualViewport
@@ -272,13 +323,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         className="sheet-enter overscroll-contain scroll-pt-16 outline-none w-full max-w-[480px] sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] overflow-y-auto bg-bg rounded-t-[22px] sm:rounded-[22px] px-5 sm:px-6 pt-2 sm:pt-3 pb-[calc(24px+env(safe-area-inset-bottom))] sm:pb-6 sm:shadow-[0_24px_60px_-20px_rgba(0,0,0,.45)]"
         onClick={e => e.stopPropagation()}
       >
-        <div className="sticky -top-2 z-10 bg-bg -mx-5 -mt-2 px-5 pt-2 touch-none select-none cursor-grab active:cursor-grabbing sm:static sm:mx-0 sm:mt-0 sm:p-0 sm:touch-auto sm:cursor-auto"
+        <div data-sheet-header className="sticky -top-2 z-10 bg-bg -mx-5 -mt-2 px-5 pt-2 touch-none select-none cursor-grab active:cursor-grabbing sm:static sm:mx-0 sm:mt-0 sm:p-0 sm:touch-auto sm:cursor-auto"
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
           onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
           <div className="w-10 h-1 rounded-full bg-line-2 mx-auto mb-1 sm:hidden" aria-hidden="true" />
           <div className="flex items-center justify-between min-h-[44px]">
             <span className="text-label text-muted truncate">{title}</span>
-            <button onClick={closeSheet} aria-label="Close" className="w-[44px] h-[44px] -mr-3 grid place-items-center text-muted cursor-pointer"><X size={20} /></button>
+            <button onClick={closeSheet} aria-label="Close" className="shrink-0 w-[44px] h-[44px] -mr-3 grid place-items-center text-muted cursor-pointer"><X size={20} /></button>
           </div>
         </div>
         {children}
