@@ -200,6 +200,7 @@ export interface OneOff {
   savingsFrom?: { owner: Owner; label: string }
   /** Topped up, or paid from savings. */
   done?: boolean
+  savingsDebit?: { owner: Owner; label: string; assetId: string; month: string; amount: number }
 }
 /** This month as YYYY-MM in local time (toISOString would flip a day early or late around midnight). */
 export function monthKey(d = new Date()): string {
@@ -734,4 +735,43 @@ export function paymentToClear(d: Debt, months: number): { payment: number; inte
   for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (clears(mid)) hi = mid; else lo = mid }
   const payment = Math.ceil(hi)
   return { payment, interest: debtPayoff({ ...d, monthlyPayment: payment }).interest }
+}
+
+export function getOrCopySnapshot(b: BudgetData, owner: Owner, date: string) {
+  const existing = b.savingsHistory.find(s => s.owner === owner && s.date.slice(0, 7) === date.slice(0, 7))
+  if (existing) return existing
+  const prev = b.savingsHistory
+    .filter(s => s.owner === owner && s.date.slice(0, 7) < date.slice(0, 7))
+    .sort((a, z) => z.date.localeCompare(a.date))[0]
+  if (prev && Array.isArray(prev.assets)) {
+    return { date, owner, assets: prev.assets.map(a => ({ ...a, id: crypto.randomUUID() })) }
+  }
+  return { date, owner, assets: [] }
+}
+
+export function toggleOneOff(b: BudgetData, id: string, done: boolean, date = new Date().toISOString().slice(0, 10)): BudgetData {
+  const cost = b.oneOffs?.find(o => o.id === id)
+  if (!cost || !!cost.done === done) return b
+
+  // Older payments have no record of how much was actually taken.
+  const debit = cost.savingsDebit
+  const source = done ? (cost.fromSavings ? cost.savingsFrom : undefined) : debit
+  let savingsHistory = b.savingsHistory
+  let savingsDebit: OneOff['savingsDebit']
+  if (source) {
+    const month = date.slice(0, 7)
+    const snap = getOrCopySnapshot(b, source.owner, date)
+    const asset = snap.assets.find(a => !done && debit?.month === month
+      ? a.id === debit.assetId : a.label === source.label)
+    if (asset) {
+      const amount = done ? Math.max(0, Math.min(asset.amount, cost.amount)) : debit!.amount
+      if (done) savingsDebit = { owner: source.owner, label: asset.label, assetId: asset.id, month, amount }
+      if (amount > 0) {
+        const assets = snap.assets.map(a => a !== asset ? a : { ...a, amount: a.amount + (done ? -amount : amount) })
+        savingsHistory = [...savingsHistory.filter(s => s.owner !== source.owner || s.date.slice(0, 7) !== month),
+          { ...snap, assets }].sort((a, z) => a.date.localeCompare(z.date))
+      }
+    }
+  }
+  return { ...b, savingsHistory, oneOffs: b.oneOffs?.map(o => o !== cost ? o : { ...o, done: done || undefined, savingsDebit }) }
 }

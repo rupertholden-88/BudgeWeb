@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore'
+import { doc, onSnapshot, runTransaction } from 'firebase/firestore'
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth'
+import { BudgetSync, checkVersion, Draft, SaveStatus } from '@/lib/budgetSync'
 import { db, auth, provider } from '@/lib/firebase'
-import { BudgetData, Category, OneOff, PolicyDetails, LineItem, Debt, Owner, EntryType, AssetType, Asset, DebtType, Property, Fuel, EnergyTariff, defaultBudgetData, calcTotals, monthlyInterest, Totals, SpendSnapshot, FinancialHealthCache, monthKey } from '@/lib/models'
+import { toggleOneOff, getOrCopySnapshot, BudgetData, Category, OneOff, PolicyDetails, LineItem, Debt, Owner, EntryType, AssetType, Asset, DebtType, Property, Fuel, EnergyTariff, defaultBudgetData, calcTotals, monthlyInterest, Totals, SpendSnapshot, FinancialHealthCache, monthKey } from '@/lib/models'
 
 function uuid() { return crypto.randomUUID() }
 
@@ -71,116 +72,108 @@ export function useBudget() {
   const [cloudLoading, setCloudLoading] = useState(false)
   const [localLoading, setLocalLoading] = useState(true)
   const [savedAt, setSavedAt]         = useState<string | null>(null)
-  const [isRefreshing, setRefreshing] = useState(false)
-  const lastSavedAt                   = useRef<number>(0)
-  const saveTimer                     = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const unsubscribeCloud              = useRef<(() => void) | null>(null)
-  const currentData                   = useRef<BudgetData>(defaultBudgetData())
-
-  // Restore whatever was last saved on this device. Timestamped like the cloud
-  // path so a stale local copy can never clobber fresher cloud data.
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_KEY)
-      if (raw) {
-        const local: BudgetData = JSON.parse(raw)
-        const ts = new Date(local.savedAt || '1970-01-01').getTime()
-        if (ts > lastSavedAt.current) {
-          lastSavedAt.current = ts
-          setData(prev => mergeBudgets(local, prev))
-          setSavedAt(local.savedAt)
-        }
-      }
-    } catch { }
-    setLocalLoading(false)
-  }, [])
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
+  const sync = useRef<BudgetSync | null>(null)
+  const currentData = useRef(data)
+  const [restart, setRestart] = useState(0)
+  const signingOut = useRef(false)
+  const rolledForMonth = useRef<string | null>(null)
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
+    const unsubscribe = onAuthStateChanged(auth, u => {
+      sync.current?.close()
+      rolledForMonth.current = null
       setUser(u)
       setAuthLoading(false)
-      if (u) { setCloudLoading(true); startCloudListener(u.email!) }
-      else {
-        setCloudLoading(false)
-        unsubscribeCloud.current?.(); unsubscribeCloud.current = null
-      }
-    })
-  }, [])
-
-  // Keep ref in sync so cloud listener can access latest local data
-  useEffect(() => { currentData.current = data }, [data])
-
-  const signIn = () => signInWithPopup(auth, provider)
-
-  // Signing out clears this device's copy — otherwise your budget would be
-  // left behind in the browser of whoever's device you signed in on.
-  const signOutUser = async () => {
-    await signOut(auth)
-    try { localStorage.removeItem(LOCAL_KEY) } catch { }
-    lastSavedAt.current = 0
-    setData(defaultBudgetData())
-    setSavedAt(null)
-  }
-
-  function startCloudListener(email: string) {
-    unsubscribeCloud.current?.()
-    const ref = doc(db, 'users', email)
-    unsubscribeCloud.current = onSnapshot(ref, (snap) => {
-      // First response settles whether an account exists, either way.
-      setCloudLoading(false)
-      if (!snap.exists()) return
+      setCloudLoading(!!u)
+      setLocalLoading(false)
+      const key = u ? LOCAL_KEY + ':' + u.uid : LOCAL_KEY
+      let draft: Draft = { data: defaultBudgetData(), pending: false, base: null }
       try {
-        const cloudData: BudgetData = JSON.parse(snap.data().json)
-        const cloudTs = new Date(cloudData.savedAt || '1970-01-01').getTime()
-        if (cloudTs > lastSavedAt.current) {
-          lastSavedAt.current = cloudTs
-          const merged = mergeBudgets(cloudData, currentData.current)
-          setData(merged)
-          setSavedAt(cloudData.savedAt)
+        const raw = localStorage.getItem(key) ?? (u && !signingOut.current ? localStorage.getItem(LOCAL_KEY) : null)
+        if (raw && (u || !signingOut.current)) {
+          const local = JSON.parse(raw)
+          // Guest and legacy copies have no known server revision. Only create
+          // a missing document or acknowledge an identical copy on sign-in.
+          if (u && Array.isArray(local.data?.categories)) draft = local
+          else if (Array.isArray(local.categories)) draft = { data: local, base: null, pending: !!u }
         }
       } catch { }
-    }, () => {
-      // Permission denied or offline — don't leave the app stuck on the splash.
-      setCloudLoading(false)
+      const ref = u?.email ? doc(db, 'users', u.email) : null
+      const session = new BudgetSync(draft, ref ? {
+        watch: (receive, fail) => {
+          // A cache-only snapshot cannot establish a server revision.
+          const timeout = setTimeout(fail, 8000)
+          const stop = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+            if (snap.metadata.hasPendingWrites) return
+            if (snap.metadata.fromCache) {
+              if (!navigator.onLine) fail()
+              return
+            }
+            clearTimeout(timeout)
+            if (snap.exists() && typeof snap.data().json !== 'string') return fail()
+            receive(snap.exists() ? snap.data().json : null)
+          }, () => { clearTimeout(timeout); fail() })
+          return () => { clearTimeout(timeout); stop() }
+        },
+        write: (base, json) => runTransaction(db, async transaction => {
+          const snap = await transaction.get(ref)
+          const actual = snap.exists() ? snap.data().json : null
+          checkVersion(actual, base, json)
+          if (actual !== json) transaction.set(ref, { json, updatedAt: new Date().toISOString() }, { merge: true })
+        }),
+      } : undefined, next => {
+        localStorage.setItem(key, JSON.stringify(u ? next : next.data))
+        if (u) localStorage.removeItem(LOCAL_KEY)
+      }, (next, status) => {
+        currentData.current = next
+        setData(next)
+        setSaveStatus(status)
+        setSavedAt(status === 'synced' || (!u && status === 'local') ? next.savedAt : null)
+        setCloudLoading(false)
+      })
+      sync.current = session
+      session.start()
     })
+    return () => {
+      unsubscribe()
+      sync.current?.close()
+    }
+  }, [restart])
+
+  const signIn = () => signInWithPopup(auth, provider)
+  const retrySave = () => sync.current?.start()
+
+  const loadCloudCopy = () => {
+    if (window.confirm('Replace this device’s edits with the cloud budget? Export a backup in Settings first if you want to keep both.')) {
+      sync.current?.start(true)
+    }
   }
 
-  async function syncToCloud(email: string, budget: BudgetData) {
+  const signOutUser = async () => {
+    const session = sync.current
+    if (!user || !session || signingOut.current) return
+    signingOut.current = true
+    setAuthLoading(true)
     try {
-      await setDoc(doc(db, 'users', email), { json: JSON.stringify(budget), updatedAt: new Date().toISOString() }, { merge: true })
-    } catch { }
-  }
-
-  async function refreshFromCloud() {
-    if (!user?.email) return
-    setRefreshing(true)
-    try {
-      const snap = await getDoc(doc(db, 'users', user.email))
-      if (snap.exists()) {
-        const cloudData: BudgetData = JSON.parse(snap.data().json)
-        const merged = mergeBudgets(cloudData, currentData.current)
-        setData(merged)
-        setSavedAt(cloudData.savedAt)
-      }
-    } finally { setRefreshing(false) }
+      if (!await session.prepareSignOut(() => window.confirm(
+        'Your changes haven’t synced. Discard them and sign out? Cancel to keep editing or export a backup.'
+      ))) return
+      await signOut(auth)
+      localStorage.removeItem(LOCAL_KEY + ':' + user.uid)
+      localStorage.removeItem(LOCAL_KEY)
+    } catch {
+      setRestart(n => n + 1)
+      window.alert('Couldn’t finish signing out and clearing this device. Check your account before leaving.')
+    } finally {
+      signingOut.current = false
+      setAuthLoading(false)
+    }
   }
 
   function mutate(updater: (prev: BudgetData) => BudgetData) {
-    setData(prev => {
-      const next = updater(prev)
-      if (saveTimer.current) clearTimeout(saveTimer.current)
-      saveTimer.current = setTimeout(() => {
-        const now = new Date().toISOString()
-        lastSavedAt.current = new Date(now).getTime()
-        const stamped = { ...next, savedAt: now }
-        setSavedAt(now)
-        // Always keep a local copy — it's the only store when signed out,
-        // and an offline cache when signed in.
-        try { localStorage.setItem(LOCAL_KEY, JSON.stringify(stamped)) } catch { }
-        if (user?.email) syncToCloud(user.email, stamped)
-      }, 1000)
-      return next
-    })
+    if (signingOut.current || user?.uid !== auth.currentUser?.uid) return
+    sync.current?.edit(updater(currentData.current))
   }
 
   const updateChildcarePlan = (owner: import('@/lib/childcareIncome').Parent, year: number, patch: import('@/lib/childcareIncome').IncomePlan) => {
@@ -471,27 +464,8 @@ export function useBudget() {
     mutate(b => ({ ...b, oneOffs: (b.oneOffs ?? []).map(o => o.id === id ? { ...o, ...fields } : o) }))
   }
 
-  /**
-   * Tick off a top-up, or a cost paid from savings. Paying from savings takes
-   * the amount off that pot's current balance (and puts it back if unticked).
-   */
-  const setOneOffDone = (id: string, done: boolean) => {
-    mutate(b => {
-      const o = (b.oneOffs ?? []).find(x => x.id === id)
-      if (!o || !!o.done === done) return b
-      let next: BudgetData = { ...b, oneOffs: (b.oneOffs ?? []).map(x => x.id === id ? { ...x, done: done || undefined } : x) }
-      if (o.fromSavings && o.savingsFrom && o.amount > 0) {
-        const { owner, label } = o.savingsFrom
-        const date = new Date().toISOString().slice(0, 10)
-        const snap = getOrCopySnapshot(next, owner, date)
-        if (snap.assets.some(a => a.label === label)) {
-          const updated = { ...snap, assets: snap.assets.map(a => a.label !== label ? a : { ...a, amount: Math.max(0, a.amount + (done ? -o.amount : o.amount)) }) }
-          next = { ...next, savingsHistory: [...next.savingsHistory.filter(s => !(s.owner === owner && s.date.slice(0, 7) === date.slice(0, 7))), updated].sort((a, z) => a.date.localeCompare(z.date)) }
-        }
-      }
-      return next
-    })
-  }
+  const setOneOffDone = (id: string, done: boolean) =>
+    mutate(b => toggleOneOff(b, id, done))
 
   const deleteOneOff = (id: string) => {
     mutate(b => ({ ...b, oneOffs: (b.oneOffs ?? []).filter(o => o.id !== id) }))
@@ -593,18 +567,6 @@ export function useBudget() {
   const renameItem = (catKey: string, itemId: string, newLabel: string) => {
     if (!newLabel.trim()) return
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== catKey ? c : { ...c, items: c.items.map(i => i.id === itemId ? { ...i, label: newLabel.trim() } : i) }) }))
-  }
-
-  const getOrCopySnapshot = (b: BudgetData, owner: Owner, date: string) => {
-    const existing = b.savingsHistory.find(s => s.owner === owner && s.date.slice(0, 7) === date.slice(0, 7))
-    if (existing) return existing
-    const prev = b.savingsHistory
-      .filter(s => s.owner === owner && s.date.slice(0, 7) < date.slice(0, 7))
-      .sort((a, z) => z.date.localeCompare(a.date))[0]
-    if (prev && Array.isArray(prev.assets)) {
-      return { date, owner, assets: prev.assets.map(a => ({ ...a, id: uuid() })) }
-    }
-    return { date, owner, assets: [] }
   }
 
   const copyForwardAssets = () => {
@@ -723,7 +685,7 @@ export function useBudget() {
 
   // Auto-snapshot current month's spend whenever budget changes
   useEffect(() => {
-    if (authLoading || cloudLoading || localLoading) return
+    if (authLoading || cloudLoading || localLoading || !data.savedAt) return
     const today = monthKey()
     const jointRequired = totals.expJoint + totals.debtJoint + totals.savJoint
     const existing = (data.spendHistory || []).find((s: SpendSnapshot) => s.date === today)
@@ -739,9 +701,8 @@ export function useBudget() {
   // and the health check all read the new month as zero savings. Waits for the
   // cloud copy so it never stamps a stale local copy as newer. Once per month
   // per session, so "These are last month's figures" can still clear the month.
-  const rolledForMonth = useRef<string | null>(null)
   useEffect(() => {
-    if (authLoading || cloudLoading || localLoading) return
+    if (authLoading || cloudLoading || localLoading || !data.savedAt) return
     const month = new Date().toISOString().slice(0, 7)
     if (rolledForMonth.current === month) return
     rolledForMonth.current = month
@@ -751,8 +712,8 @@ export function useBudget() {
   }, [authLoading, cloudLoading, localLoading, data.savingsHistory]) // eslint-disable-line
 
   return {
-    data, user, authLoading, cloudLoading, localLoading, savedAt, isRefreshing, totals, regularTotals,
-    signIn, signOutUser, refreshFromCloud, recordIsaAmount, updateChildcarePlan,
+    data, user, authLoading, cloudLoading, localLoading, savedAt, saveStatus, retrySave, loadCloudCopy, totals, regularTotals,
+    signIn, signOutUser, recordIsaAmount, updateChildcarePlan,
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
     savePayslip, savePayslipBatch, deletePayslip, updateItemPaymentSchedule, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
