@@ -25,6 +25,10 @@ export interface LineItem { id: string; label: string; amount: number; priority:
   paymentDay?: number
   /** Explicit safety-net setting, otherwise use spending priority. */
   runwayEssential?: boolean }
+export function isEssentialBill(item: LineItem) {
+  return item.runwayEssential ?? (item.priority !== 'DISCRETIONARY')
+}
+
 export const PAYMENT_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** Calendar-month cash cost: never spread an infrequent bill across the year. */

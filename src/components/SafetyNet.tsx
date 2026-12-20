@@ -98,7 +98,7 @@ export default function SafetyNet({ budget, plan, onOpenWealth, onOpenBudget }: 
       </div>}
       <details className="border-t border-line text-label">
         <summary className="cursor-pointer py-3 min-h-[48px] font-semibold">Review essential costs</summary>
-        <p className="life-note">Tick bills you’d keep paying if income stopped. Discretionary bills start unticked. Debt payments of {money(plan.debt)} a month always count. Your choices save automatically and leave the spending plan unchanged.</p>
+        <p className="life-note">Tick bills you’d keep paying if income stopped. You can also choose Essential or Optional when editing a bill in Budget. Discretionary bills start unticked. Debt payments of {money(plan.debt)} a month always count. Your choices save automatically and leave the spending plan unchanged.</p>
         {bills.map(({item,key,group,essential}) => <label key={key + ':' + item.id} className="flex items-center gap-3 min-h-[52px] py-1 border-t border-line">
           <input type="checkbox" className="w-5 h-5 shrink-0 accent-ink" checked={essential}
             onChange={e => budget.setRunwayEssential(key,item.id,e.target.checked)} />

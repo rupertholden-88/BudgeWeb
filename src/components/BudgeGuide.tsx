@@ -7,6 +7,10 @@ const topics = [
     'Open Budget → All → Joint contributions. Equal divides joint costs in half. By income follows each person’s share of positive take-home pay. Custom lets you set a whole percentage for the first person.',
     'Check both amounts and tap Save split. The plan updates without moving money. A shared cost paid directly by one person stays with that payer. See Insights → Fair share to compare contributions when both people have income.',
   ]],
+  ['How do I mark a bill as essential?', [
+    'In Budget, open a spending group and tap a bill. Choose Essential if you would keep paying it without income, or Optional if you could pause it. Both choices keep the bill in your usual spending.',
+    'Budge saves your choice automatically. You can also change it in Insights → Your safety net → Review essential costs. Debt repayments always count.',
+  ]],
   ['How do I plan for an occasional bill?', [
     'In Budget, open a bill, enter its full price and select the months it is due. Add a payment day to see it on Home. For a cost that happens once, add a one-off in its pay period.',
     'If you choose a savings pot, marking the cost paid reduces the recorded balance by up to the amount available. Undo uses the recorded deduction. For older payments without a deduction record, check the balance manually.',

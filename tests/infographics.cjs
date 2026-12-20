@@ -82,6 +82,20 @@ test('projects usual, essential and single-income cover with debt and without sa
   assert.equal(plan.scenarios[1].months,horizon)
   assert.deepEqual(plan.targets.map(t=>t.gap),[0,0,6000])
 })
+test('bill editor and safety net resolve the same defaults and saved choices', () => {
+  const { isEssentialBill } = load('models')
+  const data = fixture()
+  const bill = data.categories[0].items[0]
+  for (const [priority, runwayEssential, expected] of [
+    ['NECESSITY',undefined,true], ['NONE',undefined,true], ['DISCRETIONARY',undefined,false],
+    ['NECESSITY',false,false], ['DISCRETIONARY',true,true],
+  ]) {
+    Object.assign(bill,{priority,runwayEssential})
+    assert.equal(isEssentialBill(bill),expected)
+    assert.equal(safetyNet(data,now).bills[0].essential,expected)
+    assert.equal(safetyNet(data,now).normal.average,4000)
+  }
+})
 test('selection overrides persist without changing the main budget, including unclassified costs', () => {
   const b = fixture()
   const items = b.categories[0].items
