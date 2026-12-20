@@ -23,7 +23,7 @@ const sample = (large) => {
   }
 }
 async function check(browser, engine, width, height, dark=false) {
-  const context = await browser.newContext({ ...(width === 412 && engine === 'chromium' ? devices['Pixel 7'] : {}), viewport:{width,height}, isMobile:true, hasTouch:true, deviceScaleFactor:2, locale:'en-GB' })
+  const context = await browser.newContext({ ...(width === 412 && engine === 'chromium' ? devices['Pixel 7'] : width === 375 && engine === 'webkit' ? devices['iPhone 8'] : {}), viewport:{width,height}, isMobile:true, hasTouch:true, deviceScaleFactor:2, locale:'en-GB' })
   try {
     await context.route('**/*', route => route.request().url().startsWith(url+'/') ? route.continue() : route.abort())
     const page = await context.newPage()
@@ -174,16 +174,27 @@ async function check(browser, engine, width, height, dark=false) {
         await reopen()
         assert.equal(await amount.inputValue(),'195.6')
         const touch = engine === 'chromium' ? await context.newCDPSession(page) : null
-        const pull = async distance => {
+        const pull = async (distance, body = false) => {
           const box = await dialog.boundingBox()
-          const x = Math.round(box.x+box.width/2)
-          const y = Math.round(box.y+10)
+          const x = Math.round(box.x+(body ? 30 : box.width/2))
+          const y = body ? Math.round((await dialog.getByText(/Would you keep paying/).boundingBox()).y+8) : Math.round(box.y+10)
           if (touch) {
             const send = (type,dy) => touch.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y:y+dy}]})
             await send('touchStart',0)
             await send('touchMove',Math.round(distance/2))
             await send('touchMove',distance)
             await send('touchEnd',0)
+          } else if (body) {
+            // WebKit automation has no native touch-drag API.
+            await page.evaluate(({x,y,distance}) => {
+              const target = document.elementFromPoint(x,y)
+              for (const type of ['touchstart','touchmove','touchend']) {
+                const event = new Event(type,{bubbles:true,cancelable:true})
+                const point = {clientX:x,clientY:y+(type === 'touchstart' ? 0 : distance)}
+                Object.assign(event,{touches:type === 'touchend' ? [] : [point],changedTouches:[point]})
+                target.dispatchEvent(event)
+              }
+            },{x,y,distance})
           } else {
             await page.mouse.move(x,y)
             await page.mouse.down()
@@ -194,9 +205,18 @@ async function check(browser, engine, width, height, dark=false) {
         await pull(22)
         await page.waitForTimeout(300)
         assert.ok(await dialog.isVisible())
-        await dialog.evaluate(el => el.scrollTop = el.scrollHeight)
+        await dialog.evaluate(el => el.scrollTop = 60)
         assert.ok(await dialog.evaluate(el => el.scrollTop > 0))
+        await pull(135,true)
+        await page.waitForTimeout(350)
+        assert.ok(await dialog.isVisible())
+        await dialog.evaluate(el => el.scrollTop = el.scrollHeight)
         await pull(135)
+        await dialog.waitFor({state:'hidden'})
+        await waitDepth(0)
+        await reopen()
+        await dialog.evaluate(el => el.scrollTop = 0)
+        await pull(135,true)
         await dialog.waitFor({state:'hidden'})
         await waitDepth(0)
         await reopen()
