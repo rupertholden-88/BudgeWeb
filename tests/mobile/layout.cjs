@@ -43,6 +43,7 @@ async function check(browser, engine, width, height, dark=false) {
     if (width === 375) {
       const manifest = await (await page.request.get(url + '/manifest.webmanifest')).json()
       assert.equal(manifest.display, 'standalone')
+      assert.equal(manifest.theme_color.toLowerCase(), '#00453f')
       for (const icon of manifest.icons) assert.ok((await page.request.get(url + icon.src)).ok())
       assert.ok(await page.locator('link[rel="apple-touch-icon"]').count())
     }
@@ -71,7 +72,28 @@ async function check(browser, engine, width, height, dark=false) {
         assert.equal(targets.length,4)
         assert.ok(targets.every(([w,h]) => w >= 44 && h >= 44))
       }
+      const chromeColour = await page.evaluate(() => {
+        const root = getComputedStyle(document.documentElement)
+        const coast = document.querySelector('.coast-header')
+        const token = coast?.offsetHeight ? '--life-sea' : '--bg'
+        return [document.querySelector('meta[name="theme-color"]').content, root.getPropertyValue(token).trim()]
+      })
+      assert.equal(chromeColour[0],chromeColour[1],id)
       if (screen === 'Home') {
+        if (width < 1024) {
+          const edge = await page.locator('.life-home').evaluate(el => {
+            const hero = el.querySelector('.coast-hero')
+            const gap = el.getBoundingClientRect().right - hero.getBoundingClientRect().right
+            const style = getComputedStyle(el)
+            el.scrollTop = 30
+            const scrolled = el.scrollTop
+            el.scrollTop = 0
+            return {gap,scrolled,coarse:matchMedia('(pointer: coarse)').matches,bar:style.scrollbarWidth}
+          })
+          assert.ok(Math.abs(edge.gap) < 1,id)
+          assert.ok(edge.scrolled > 0,id)
+          if (edge.coarse && edge.bar) assert.equal(edge.bar,'none',id)
+        }
         const schedule = page.getByRole('button',{name:'Full 60-day schedule'})
         assert.equal(await page.locator('.life-row').filter({hasText:'Council tax'}).count(),1)
         await schedule.tap()

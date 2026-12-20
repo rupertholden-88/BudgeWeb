@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { useBudget } from '@/hooks/useBudget'
 import HomeScreen from '@/components/HomeScreen'
@@ -167,6 +167,27 @@ export default function HomePage() {
   // Wait for both the local and cloud reads, so we don't prompt for names
   // before an existing budget has had a chance to load.
   const needsSetup = !authLoading && !cloudLoading && !localLoading && !setupDone && !data.nameNiamh && !data.nameRupert
+
+  // The installed app can request a status bar colour, but the OS draws its icons.
+  const coastHeader = !mortgageId && (screen === 'home' || needsSetup)
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (!meta) return
+    const root = document.documentElement
+    const mobile = window.matchMedia('(max-width: 1023px)')
+    const sync = () => {
+      const token = coastHeader && mobile.matches ? '--life-sea' : '--bg'
+      meta.content = getComputedStyle(root).getPropertyValue(token).trim()
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] })
+    mobile.addEventListener('change', sync)
+    return () => {
+      observer.disconnect()
+      mobile.removeEventListener('change', sync)
+    }
+  }, [coastHeader])
 
   if (authLoading || cloudLoading || localLoading) return (
     <div className="splash h-[100dvh]">

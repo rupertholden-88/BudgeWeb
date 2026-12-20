@@ -16,10 +16,7 @@ export const metadata: Metadata = {
 export const viewport = {
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FBF5EB' },
-    { media: '(prefers-color-scheme: dark)', color: '#06242C' },
-  ],
+  themeColor: '#00453F',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
