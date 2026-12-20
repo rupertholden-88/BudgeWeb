@@ -47,7 +47,7 @@ function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
     onDone()
   }
   return (
-    <div className="h-[100dvh] overflow-y-auto flex flex-col items-center px-5 pb-10 bg-bg">
+    <div className="setup-shell h-[100dvh] overflow-y-auto flex flex-col items-center px-5 pb-10 bg-bg">
       <div className="coast-hero w-[100vw] max-w-[560px] text-center pt-10">
         <h1 className="font-display text-5xl m-0">Budge.</h1>
         <div className="coast-art" aria-hidden="true" />
@@ -200,7 +200,7 @@ export default function HomePage() {
   ) : (
     <button onClick={signIn} className="flex items-center gap-1.5 min-h-[44px] text-label text-muted cursor-pointer text-left">
       <User size={14} aria-hidden="true" className="shrink-0" />
-      <span>On this device only · <span className="font-semibold text-ink underline underline-offset-2">Back up</span></span>
+      <span className="whitespace-nowrap"><span className="max-[479px]:sr-only">On this device only · </span><span className="font-semibold text-ink underline underline-offset-2">Back up</span></span>
     </button>
   )
 
@@ -220,7 +220,7 @@ export default function HomePage() {
   )
 
   return (
-    <div className="fixed inset-x-0 top-0 flex h-[100dvh] overflow-hidden bg-bg">
+    <div className="app-shell fixed inset-x-0 top-0 flex h-[100dvh] overflow-hidden bg-bg">
 
       {toast && (
         <div role="status" aria-live="polite" className="fixed bottom-24 lg:bottom-8 inset-x-0 lg:left-[220px] z-[1000] flex justify-center pointer-events-none px-4">
@@ -286,7 +286,7 @@ export default function HomePage() {
         {mortgageId && <MortgagePlanner key={mortgageId} budget={budget} debtId={mortgageId} onClose={() => setMortgageId(null)} />}
 
         <main
-          className="flex-1 min-h-0 overflow-hidden touch-pan-y"
+          className="flex-1 min-h-0 overflow-hidden touch-pan-y touch-pinch-zoom"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >

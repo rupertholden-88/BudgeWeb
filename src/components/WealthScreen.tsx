@@ -111,7 +111,7 @@ export default function WealthScreen({ budget, onOpenAdvisor, focusSection, onSe
           <div className="lg:grid lg:grid-cols-2 lg:gap-10 mb-5">
             <section>
               <p className="m-0 text-lead">Net worth</p>
-              <div className="life-total">{hasRecords ? fmt(worth.total) : '—'}</div>
+              <div className={Math.abs(worth.total) >= 999999.5 ? "life-total large-worth" : "life-total"}>{hasRecords ? fmt(worth.total) : '—'}</div>
               <p className="text-label text-muted mt-1 mb-0">{hasRecords ? 'Accounts, pensions and property, less everything owed.' : 'Add your balances to see what you own and owe.'}</p>
               <AccountLandscape data={data} />
             </section>

@@ -1,0 +1,118 @@
+// Run with Playwright available against a local test build with dummy Firebase settings.
+const { chromium, webkit } = require('playwright')
+const assert = require('node:assert/strict')
+const port = Number(process.env.PORT || 3275)
+const url = 'http://127.0.0.1:' + port
+const screens = ['Home','Budget','Wealth','Insights']
+const sample = (large) => {
+  const now = new Date()
+  const day = now.getDate()
+  const month = i => new Date(now.getFullYear(), now.getMonth() - i, 1, 12).toISOString().slice(0,10)
+  const category = (key, owner, type, label, rows) => ({ key, owner, type, label,
+    items: rows.map(([label, amount, paymentDay], i) => ({ id: key+i, label, amount, priority:'NONE', paymentDay })) })
+  return {
+    savedAt: now.toISOString(), nameNiamh:large ? 'Alexandra' : 'Alex', nameRupert:'Jamie', nameJoint:'Joint', spendHistory:[], debts:[],
+    categories: [
+      category('a','NIAMH','INCOME','Income',[['Salary',large ? 1234567 : 3600]]),
+      category('b','RUPERT','INCOME','Income',[['Salary',2800]]),
+      category('j','JOINT','EXPENSE','Household',[['Council tax',185,day],['Energy',112,day],['Broadband',32,day],['Rent',2000],['Groceries',687]]),
+      category('s','JOINT','SAVINGS','Saving',[['Rainy day',1500]])],
+    savingsHistory:[24320,19750,20500,17400,16000,14200].map((amount,i)=>({owner:'JOINT',date:month(i),
+      assets:[{id:'cash',label:'Savings',type:'CASH',amount},{id:'shares',label:'Shares',type:'STOCKS_SHARES_ISA',amount:48000}]})),
+    properties:[{id:'house',label:'Home',owner:'JOINT',estimatedValue:large ? 12345678 : 112000}],
+  }
+}
+async function check(browser, engine, width, height, dark=false) {
+  const context = await browser.newContext({ viewport:{width,height}, isMobile:true, hasTouch:true, deviceScaleFactor:2, locale:'en-GB' })
+  try {
+    await context.route('**/*', route => route.request().url().startsWith(url+'/') ? route.continue() : route.abort())
+    const page = await context.newPage()
+    page.setDefaultTimeout(15000)
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.addInitScript(({data,dark}) => {
+      localStorage.setItem('budge-data',JSON.stringify(data))
+      localStorage.setItem('budge-dark-mode',String(dark))
+    }, { data:sample(width === 320), dark })
+    await page.goto(url)
+    assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /viewport-fit=cover/)
+    if (width === 412) {
+      // Stress the layout with enlarged text, independent of host system settings.
+      await page.addStyleTag({ content: 'html,body { -webkit-text-size-adjust: 125%; text-size-adjust: 125%; }' })
+    }
+    if (width === 375) {
+      const manifest = await (await page.request.get(url + '/manifest.webmanifest')).json()
+      assert.equal(manifest.display, 'standalone')
+      for (const icon of manifest.icons) assert.ok((await page.request.get(url + icon.src)).ok())
+      assert.ok(await page.locator('link[rel="apple-touch-icon"]').count())
+    }
+    const nav = page.getByRole('navigation',{name:'Main navigation'})
+    const tap = async label => nav.getByRole('button',{name:label,exact:true}).tap()
+    for (const screen of screens) {
+      await tap(screen)
+      await page.locator('main h1').first().waitFor()
+      await page.evaluate(()=>document.fonts.ready)
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(a =>
+        a.effect.getTiming().iterations === 1).map(a => a.finished.catch(()=>{}))))
+      await page.waitForTimeout(200)
+      const id = [engine,width,dark?'dark':'light',screen].join('-')
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+id+'.png',scale:'css'})
+      const issues = await page.evaluate(() => Array.from(document.querySelectorAll('main, main .overflow-y-auto, main h1, .life-total, .life-row, nav'))
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth+2)
+        .map(el => [el.tagName,el.className.substring(0,32),el.scrollWidth-el.clientWidth]))
+      assert.deepEqual(issues, [], id + ' overflow ' + JSON.stringify(issues))
+      if (width < 1024) {
+        const targets = await nav.locator('button').evaluateAll(nodes => nodes.map(n => [n.offsetWidth, n.offsetHeight]))
+        assert.equal(targets.length,4)
+        assert.ok(targets.every(([w,h]) => w >= 44 && h >= 44))
+      }
+      if (screen === 'Home') {
+        const hero = await page.locator('.life-home .coast-art').boundingBox()
+        const coast = await page.locator('.life-home .coast-hero').boundingBox()
+        assert.ok(hero.y + hero.height <= height, id + ' illustration cropped')
+        if (height > width) assert.ok(Math.abs(coast.y + coast.height - hero.y - hero.height) < 1, id + ' gap below illustration')
+        const image = await page.locator('.coast-art').evaluate(n => getComputedStyle(n).backgroundImage)
+        assert.ok(image.includes(dark ? 'night.webp' : 'coast.webp'))
+      }
+      if (screen === 'Budget' && width === 375) {
+        await page.locator('button[aria-expanded]').filter({hasText:'Household'}).first().tap()
+        await page.getByText('Council tax', {exact:true}).first().tap()
+        const amount = page.getByRole('textbox',{name:'Amount per month for Council tax'})
+        await amount.waitFor()
+        await page.setViewportSize({width,height:340})
+        await amount.tap()
+        await amount.fill('195.50')
+        assert.equal(await amount.getAttribute('inputmode'),'decimal')
+        const field = await amount.boundingBox()
+        assert.ok(field.y >= 0 && field.y+field.height <= 340)
+        assert.ok(await amount.evaluate(el=>parseFloat(getComputedStyle(el).fontSize) >= 16))
+        await amount.press('Enter')
+        await page.setViewportSize({width,height})
+        await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).tap()
+        await tap('Home')
+        await page.getByText('£196',{exact:true}).first().waitFor()
+      }
+      if (screen === 'Wealth' && width === 393) {
+        await page.getByRole('button',{name:'12M',exact:true}).tap()
+        await page.getByRole('button',{name:/Previous/}).first().tap()
+        await page.getByText(/£67,750/).first().waitFor()
+      }
+      const box = await nav.boundingBox()
+      assert.ok(box && box.y+box.height <= height+1, id)
+    }
+    assert.deepEqual(errors,[])
+    console.log(engine,width,height,dark?'dark':'light','complete')
+  } finally { await context.close() }
+}
+
+async function run() {
+  const engine = process.argv[2] || 'chromium'
+  assert.ok(['chromium', 'webkit'].includes(engine))
+  const browser = await (engine==='webkit' ? webkit : chromium).launch({executablePath:process.env.BROWSER_PATH})
+  try {
+    for(const viewport of [[375,667],[393,852],[430,932,true],[412,915],[360,780,true],[768,1024],[1024,768],[844,390],[320,568]]) {
+      if (!process.env.WIDTHS || process.env.WIDTHS.split(',').includes(String(viewport[0]))) await check(browser, engine, ...viewport)
+    }
+  } finally { await browser.close() }
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

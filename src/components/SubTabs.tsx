@@ -33,7 +33,7 @@ export default function SubTabs<T extends string>({ id, label, tabs, value, onCh
   }, [value])
   return <div className="relative min-w-0 border-b border-line">
     <div ref={row} role="tablist" aria-label={label} onScroll={measure}
-      className="relative flex gap-5 overflow-x-auto overscroll-x-contain" style={{ scrollbarWidth: 'none' }}
+      className={`relative flex gap-5 overflow-x-auto overscroll-x-contain ${id === 'wealth' ? 'wealth-sections' : ''}`} style={{ scrollbarWidth: 'none' }}
       onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
       {tabs.map((tab, index) => <button key={tab.value} id={`${id}-tab-${tab.value}`} type="button" role="tab"
         aria-selected={value === tab.value} aria-controls={`${id}-panel-${tab.value}`} tabIndex={value === tab.value ? 0 : -1}

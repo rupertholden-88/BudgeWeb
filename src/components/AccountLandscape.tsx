@@ -22,7 +22,7 @@ export default function AccountLandscape({ data }: { data: BudgetData }) {
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-body font-medium">Savings &amp; investments</h2>
       <div className="flex">{[6, 12].map(months => <button key={months}
-        className="px-3 min-h-[44px] text-label rounded-full aria-pressed:bg-ink aria-pressed:text-on-ink"
+        className="min-w-[44px] px-3 min-h-[44px] text-label rounded-full aria-pressed:bg-ink aria-pressed:text-on-ink"
         aria-pressed={months === range} onClick={() => { setRange(months); setSelected('') }}>{months}M</button>)}</div>
     </div>
     <div className="text-label text-muted" aria-live="polite">{label(current)} · {current.value == null ? 'No balance recorded' : fmt(current.value)}</div>
@@ -50,6 +50,12 @@ export default function AccountLandscape({ data }: { data: BudgetData }) {
     <div className="flex justify-between text-caption text-muted">
       {points.map((p, i) => <span key={p.month}>{p.date.toLocaleDateString('en-GB', { month: range === 6 ? 'short' : 'narrow' })}</span>)}
     </div>
-    <p className="text-caption text-muted mt-2">Select a month to see recorded accounts. Pensions and property are excluded.</p>
+    <div className="flex items-center justify-between gap-2 mt-2 text-label">
+      <button className="min-h-[44px] px-2 font-semibold disabled:opacity-50" disabled={current === points[0]}
+        onClick={() => setSelected(points[points.indexOf(current) - 1].month)}>← Previous</button>
+      <button className="min-h-[44px] px-2 font-semibold disabled:opacity-50" disabled={current === points[range - 1]}
+        onClick={() => setSelected(points[points.indexOf(current) + 1].month)}>Next →</button>
+    </div>
+    <p className="text-caption text-muted">Monthly account balances exclude pensions and property.</p>
   </section>
 }

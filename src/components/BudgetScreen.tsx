@@ -10,7 +10,7 @@ import {
   OneOff, monthKey, PayPeriod, BudgetData, paydayFor, periodFor, upcomingRenewals,
 } from '@/lib/models'
 import { needsAttention } from '@/lib/attention'
-import { Plus, ChevronRight, ChevronDown, AlertTriangle, ArrowUp, ArrowDown, X, Check, CalendarClock, Share2, MessageCircle, Copy } from 'lucide-react'
+import { Home, Plus, ChevronRight, ChevronDown, AlertTriangle, ArrowUp, ArrowDown, X, Check, CalendarClock, Share2, MessageCircle, Copy } from 'lucide-react'
 import { ConfirmDelete, NumberInput, inputClass, useModal, RenewalBar } from './ui'
 import { subscriptionKind } from '@/lib/subscriptions'
 import { IconChooser } from '@/lib/itemIcons'
@@ -191,9 +191,36 @@ function LapsedBanner({ title, meta, onOpen, onRenewed, onUpdateDate }: {
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useModal(ref, onClose)
+  // Safari shrinks the visual viewport when the keyboard opens, even if dvh stays fixed.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const sheet = ref.current
+    const overlay = sheet?.parentElement
+    if (!viewport || !sheet || !overlay) return
+    const fit = () => {
+      if (viewport.scale !== 1) return
+      overlay.style.top = viewport.offsetTop + 'px'
+      overlay.style.height = viewport.height + 'px'
+      const input = document.activeElement
+      if (input instanceof HTMLInputElement && sheet.contains(input)) {
+        const rect = input.getBoundingClientRect()
+        const bounds = sheet.getBoundingClientRect()
+        if (rect.bottom > bounds.bottom || rect.top < bounds.top) {
+          input.scrollIntoView({ block: 'center' })
+        }
+      }
+    }
+    fit()
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', fit)
+      viewport.removeEventListener('scroll', fit)
+    }
+  }, [])
   // Portalled to <body> so it sits above the tab bar, outside the screen's stacking context.
   return createPortal(
-    <div className="fixed inset-0 z-[900] flex items-end sm:items-center justify-center sm:p-6" style={{ background: 'var(--scrim)' }} onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-[900] flex items-end sm:items-center justify-center sm:p-6" style={{ background: 'var(--scrim)' }} onClick={onClose}>
       {/* A bottom sheet on phones; a centred dialog on tablets and desktop. */}
       <div
         ref={ref} tabIndex={-1}
@@ -1204,16 +1231,17 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       {/* Two columns on wide screens: the month's summary stays put on the left while the groups scroll. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-10 lg:items-start">
       <div className="lg:pb-8">
-      {/* greeting + homes */}
+      {/* Month and property filter */}
       <div className="flex items-center justify-between gap-3 pt-2">
-        <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.02em] m-0 truncate min-w-0">{greeting}</h1>
+        <h1 className="budget-month min-w-0 m-0">{greeting}</h1>
         {properties.length > 0 && (
-          <label className="relative shrink-0">
+          <label className="home-filter relative shrink-0">
             <span className="sr-only">Show homes</span>
+            <Home size={18} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none sm:hidden" />
             <select
               value={propertyId ?? ''}
               onChange={e => onTabChange(e.target.value ? (`property:${e.target.value}` as TabFilter) : 'ALL')}
-              className={`appearance-none min-h-[44px] rounded-xl pl-3.5 pr-9 text-[16px] font-medium cursor-pointer border-0 ${propertyId ? 'bg-ink text-on-ink' : 'bg-fill text-ink'}`}
+              className={`appearance-none min-h-[44px] rounded-xl pl-3.5 pr-9 max-w-[190px] text-[16px] font-medium cursor-pointer border-0 ${propertyId ? 'bg-ink text-on-ink' : 'bg-fill text-ink'}`}
             >
               <option value="">{properties.length === 2 ? 'Both homes' : 'All homes'}</option>
               {properties.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -1222,6 +1250,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
           </label>
         )}
       </div>
+      {propertySummary && <div className="sm:hidden font-semibold break-words">{propertySummary.property.label}</div>}
       <p className="text-[15px] text-muted m-0 mt-0.5 num">{timing}{asOf}</p>
 
       {/* owner filter */}

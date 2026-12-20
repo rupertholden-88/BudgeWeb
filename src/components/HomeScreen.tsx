@@ -17,6 +17,8 @@ export default function HomeScreen({ budget: { data, totals }, open }: Props) {
   const month = monthKey(now)
   const worth = netWorth(data, month)
   const planned = !!(totals.totalInc || totals.totalExp || totals.totalSav)
+  const headline = planned ? fmt(Math.abs(totals.net)) : 'Set up budget'
+  const size = !planned ? 'setup-total' : headline.length > 10 ? 'extra-long-total' : headline.length > 7 ? 'long-total' : ''
   const recorded = data.savingsHistory.some(s => s.date.startsWith(month) && s.assets?.length) || data.debts.length || data.properties?.length
   const links = [
     { label: 'Net worth', sub: 'Accounts, property and debts', value: recorded ? fmt(worth.total) : 'Add balances', screen: 'wealth', Icon: Landmark },
@@ -33,7 +35,7 @@ export default function HomeScreen({ budget: { data, totals }, open }: Props) {
           <h1 className="m-0 text-body font-medium">{now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h1>
           <button onClick={() => open('budget')} className="mt-5 px-3 cursor-pointer max-w-full">
             <span className="block text-lead font-medium">{!planned ? 'Your household plan' : totals.net < 0 ? 'Planned shortfall' : 'Left in the plan'}</span>
-            <span className="life-total block" style={{ fontSize: !planned ? '2.7rem' : undefined }}>{planned ? fmt(Math.abs(totals.net)) : 'Set up budget'}</span>
+            <span className={`life-total block ${size}`}>{headline}</span>
             <span className="inline-flex items-center gap-1 text-body">{planned ? 'After bills, debts and savings' : 'Start with income and bills'} <ChevronRight size={16} /></span>
           </button>
           <div className="coast-art" aria-hidden="true" />

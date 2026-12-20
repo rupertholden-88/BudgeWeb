@@ -45,7 +45,7 @@ export function MoneyFlow({ flow }: { flow: Flow }) {
         <h2 className="text-lead font-semibold">Planned income</h2>
         <span className="life-title">{fmt(flow.income)}</span>
       </div>
-      <div className="grid grid-cols-2 gap-x-3 text-label">{sources.map(entry)}</div>
+      <div className={`grid gap-x-3 text-label ${sources.some(row => row.amount >= 99999.5) ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>{sources.map(entry)}</div>
       <div className="flex my-3" aria-hidden="true">
         {sides.map((side, index) => (
           <svg key={index} className="w-1/2" style={{ height, transform: index ? 'scaleX(-1)' : undefined }}
