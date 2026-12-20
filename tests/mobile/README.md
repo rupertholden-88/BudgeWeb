@@ -6,6 +6,8 @@ These are rendered screenshots of a fictional household. Open each image for the
 | --- | --- | --- | --- |
 | ![Home](reference/webkit-393-light-Home.png) | ![Budget](reference/webkit-393-light-Budget.png) | ![Wealth](reference/chromium-393-light-Wealth.png) | ![Dark home](reference/chromium-430-dark-Home.png) |
 
+[Budget in dark mode · Chromium](reference/chromium-430-dark-Budget.png)
+
 ## Run the checks
 
 Use a local production build with placeholder Firebase settings. Playwright runs each viewport in a fresh context with a fictional household. Page requests outside the local origin are blocked. The tests exercise layout in browser engines and simulate less space for the keyboard by resizing the viewport.

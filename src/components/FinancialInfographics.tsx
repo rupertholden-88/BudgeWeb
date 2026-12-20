@@ -1,24 +1,77 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { fmt } from '@/lib/models'
 import { moneyFlow, runwayCosts, Stream, yearAhead } from '@/lib/infographics'
 
 type Flow = ReturnType<typeof moneyFlow>
 
-// Each ribbon keeps the same thickness at the edge and at the household pool.
-// Labelled buttons also expose thin ribbons to keyboard and touch users.
+// Both edges follow the same pen movement so even a fine ribbon stays proportional.
 function ribbons(streams: Stream[], height: number, scale: number) {
+  const overlap = 20
   const total = streams.reduce((s, row) => s + row.amount * scale, 0)
   const gap = (height - total) / streams.length
-  let centre = (height - total) / 2
+  let pool = (height - total) / 2
   return streams.map((row, i) => {
     const width = row.amount * scale
-    const edge = centre - (height - total) / 2 + gap * (i + 0.5)
-    const path = `M0 ${edge} C48 ${edge} 52 ${centre} 100 ${centre} v${width} C52 ${centre + width} 48 ${edge + width} 0 ${edge + width}Z`
-    centre += width
-    return { row, path }
+    const edge = pool - (height - total) / 2 + gap * (i + 0.5)
+    const start = pool
+    pool += width
+    // A wide, sweeping brush stroke that narrows the space between neighbouring bands.
+    const curve = (offset: number, sway = 0) =>
+      `M4 ${edge + offset} C64 ${edge + offset - 5 + sway} 98 ${start + offset + 8 - sway} 180 ${start + offset}h${overlap}`
+    const path = curve(0) + `v${width}h${-overlap} C98 ${start + width + 8} 64 ${edge + width - 5} 4 ${edge + width}Z`
+    return { row, path, width, curve }
   })
+}
+
+function InkFlow({ sides, active, toggle }: {
+  sides: ReturnType<typeof ribbons>[]
+  active?: Stream
+  toggle: (row: Stream) => void
+}) {
+  const ink = 'flow-' + useId().replace(/:/g, '')
+  return (
+    <svg aria-hidden="true" className="block my-3 w-full" height="152" viewBox="0 0 360 152" preserveAspectRatio="none">
+      <defs>
+        {/* Roughen the print as one piece so neighbouring ribbons still meet. */}
+        <filter id={ink} x="-3%" y="-6%" width="106%" height="112%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".17 .45" numOctaves="3" seed="12" result="fibres" />
+          <feDisplacementMap in="SourceGraphic" in2="fibres" scale="2.25" xChannelSelector="R" yChannelSelector="G" result="print" />
+          <feColorMatrix in="fibres" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.9 0 0 0 .50" result="grain" />
+          <feComposite in="print" in2="grain" operator="in" />
+        </filter>
+        {/* Feather the pooled join without assigning any bill to a particular earner. */}
+        {sides[0].map(({ row }) => (
+          <linearGradient key={row.colour} id={ink + row.colour}>
+            <stop offset="79%" stopColor={`var(--${row.colour})`} />
+            <stop offset="100%" stopColor={`var(--${row.colour})`} stopOpacity="0" />
+          </linearGradient>
+        ))}
+      </defs>
+      <g filter={`url(#${ink})`}>
+        {[1, 0].map(index => (
+          <g key={index} transform={index ? 'translate(360 0) scale(-1 1)' : undefined}>
+            {sides[index].map(({ row, path, width, curve }) => (
+              <g key={row.colour} opacity={active && active !== row ? 0.28 : 1}
+                className="cursor-pointer" onClick={() => toggle(row)}>
+                <path d={path} fill={index ? `var(--${row.colour})` : `url(#${ink + row.colour})`} />
+                {width > 5 && <g fill="none" pointerEvents="none">
+                  {[0, width].map(y => <path key={y} d={curve(y, 1.4)}
+                    stroke="var(--ink)" strokeWidth=".75" opacity=".68" />)}
+                  {Array.from({ length: Math.floor(width / 2) }, (_, n) => (
+                    <path key={n} d={curve(1.3 + n * 2, 2 * Math.sin(n * 7))}
+                      stroke="var(--bg)" strokeWidth={n % 4 ? .45 : .85} opacity=".46"
+                      strokeDasharray="2 3 19 5 1 4 7 11 32 15" strokeDashoffset={n * 37} />
+                  ))}
+                </g>}
+              </g>
+            ))}
+          </g>
+        ))}
+      </g>
+    </svg>
+  )
 }
 
 export function MoneyFlow({ flow }: { flow: Flow }) {
@@ -46,17 +99,7 @@ export function MoneyFlow({ flow }: { flow: Flow }) {
         <span className="life-title">{fmt(flow.income)}</span>
       </div>
       <div className={`grid gap-x-3 text-label ${sources.some(row => row.amount >= 99999.5) ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>{sources.map(entry)}</div>
-      <div className="flex my-3" aria-hidden="true">
-        {sides.map((side, index) => (
-          <svg key={index} className="w-1/2" style={{ height, transform: index ? 'scaleX(-1)' : undefined }}
-            viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
-            {side.map(({ row, path }) => (
-              <path key={row.colour} d={path} fill={`var(--${row.colour})`} opacity={active && active !== row ? 0.3 : 0.95}
-                className="cursor-pointer" onClick={() => toggle(row)} />
-            ))}
-          </svg>
-        ))}
-      </div>
+      <InkFlow sides={sides} active={active} toggle={toggle} />
       <div className="divide-y divide-line">{uses.map(entry)}</div>
       <div aria-live="polite" className="border-t border-line pt-3 text-label">
         {active ? <>

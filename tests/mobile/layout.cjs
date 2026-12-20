@@ -74,6 +74,21 @@ async function check(browser, engine, width, height, dark=false) {
         const image = await page.locator('.coast-art').evaluate(n => getComputedStyle(n).backgroundImage)
         assert.ok(image.includes(dark ? 'night.webp' : 'coast.webp'))
       }
+      if (screen === 'Budget' && (width === 393 || width === 430)) {
+        const flow = page.getByRole('region', {name:'Household money flow'})
+        const drawing = flow.locator('svg')
+        const bounds = await drawing.boundingBox()
+        // Check both sides of the printed ribbons, well clear of the blended centre.
+        await drawing.tap({position:{x:bounds.width * 0.1, y:42}})
+        await flow.locator('[aria-live]').getByText(/Salary/).first().waitFor()
+        assert.equal(await flow.getByRole('button',{name:/Alex/}).getAttribute('aria-pressed'),'true')
+        await drawing.tap({position:{x:bounds.width * 0.9, y:32}})
+        await flow.locator('[aria-live]').getByText(/Rent/).first().waitFor()
+        const expenses = flow.getByRole('button',{name:/Expenses/})
+        assert.equal(await expenses.getAttribute('aria-pressed'),'true')
+        await expenses.press('Enter')
+        assert.equal(await expenses.getAttribute('aria-pressed'),'false')
+      }
       if (screen === 'Budget' && width === 375) {
         await page.locator('button[aria-expanded]').filter({hasText:'Household'}).first().tap()
         await page.getByText('Council tax', {exact:true}).first().tap()
