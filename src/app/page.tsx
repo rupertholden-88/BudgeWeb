@@ -175,10 +175,13 @@ export default function HomePage() {
   )
 
   const status = budget.saveStatus
-  const saveNotice = status !== 'idle' && (
+  const saved = (status === 'synced' || status === 'local') && (
+    <span role="status" className="block text-[12px] leading-4 font-medium">
+      {status === 'synced' ? 'Synced' : 'Saved on this device'}
+    </span>
+  )
+  const saveNotice = ['conflict', 'failed', 'unsaved'].includes(status) && (
     <div role="status" className="shrink-0 px-4 text-center text-caption text-ink-2">
-      {status === 'synced' && 'Synced'}
-      {status === 'local' && 'Saved on this device'}
       {status === 'conflict' && 'The cloud budget differs. Your edits haven’t synced. '}
       {status === 'failed' && 'Couldn’t sync. '}
       {status === 'unsaved' && 'Couldn’t save on this device. '}
@@ -255,7 +258,7 @@ export default function HomePage() {
 
       {/* Landscape tablets and desktop: a side rail replaces the header and bottom bar. */}
       <aside className="hidden lg:flex flex-col w-[220px] shrink-0 border-r border-line px-4 pt-6 pb-5">
-        <div className="px-2"><Brand /></div>
+        <div className="px-2"><Brand />{saved}</div>
         <nav aria-label="Main navigation" className="mt-8 flex flex-col gap-1">
           {NAV.map(({ id, label, Icon }) => (
             <button
@@ -295,7 +298,7 @@ export default function HomePage() {
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
         <header className={`lg:hidden shrink-0 px-5 pt-[max(12px,env(safe-area-inset-top))] pb-1 ${screen === 'home' ? 'coast-header' : ''}`}>
           <div className="mx-auto w-full max-w-[600px] flex items-center justify-between min-h-[56px]">
-            <Brand />
+            <div><Brand />{saved}</div>
             <div className="flex items-center gap-1">{account}{settingsButton}</div>
           </div>
         </header>

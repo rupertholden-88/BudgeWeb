@@ -6,7 +6,7 @@ These are rendered screenshots of a fictional household. Open each image for the
 | --- | --- | --- | --- |
 | ![Home](reference/webkit-393-light-Home.png) | ![Budget](reference/webkit-393-light-Budget.png) | ![Wealth](reference/chromium-393-light-Wealth.png) | ![Dark home](reference/chromium-430-dark-Home.png) |
 
-[Budget in dark mode · Chromium](reference/chromium-430-dark-Budget.png)
+[Insights · WebKit](reference/webkit-393-light-Insights.png) · [Budget in dark mode · Chromium](reference/chromium-430-dark-Budget.png)
 
 ## Run the checks
 
@@ -32,3 +32,7 @@ node tests/mobile/layout.cjs webkit
 Set `SHOTS` to an output directory for screenshots, `PORT` to change the localhost port, or `BROWSER_PATH` to use an existing matching browser executable.
 
 Before release, check the installed app on physical iOS and Android devices with native keyboards, display zoom, notches and system gestures.
+
+Run `npm test` with Node 24 for the full regression suite. The build and test scripts generate the backup validator from the BudgetData model. Restart the development server after changing the model.
+
+The 393px checks also reject an invalid backup, cancel a preview, import a fictional household from a file, then restore its original debts and household name from the local recovery copy.

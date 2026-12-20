@@ -515,10 +515,15 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
   // Anything inside the switching window, plus anything already lapsed.
   const dueSoon = renewals.filter(r => r.days <= 60)
 
+  const heading = <div className="insight-heading">
+    <h1 className="m-0">Insights</h1>
+    <div aria-hidden="true" className="chapter-art sunrise" />
+  </div>
+
   if (!flow.uses.length) {
     return (
       <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
-        <h1 className="text-[30px] leading-9 font-semibold mt-0 mb-4">Insights</h1>
+        {heading}
         <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
         <YearAhead months={calendar} />
         <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
@@ -528,10 +533,10 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
 
   return (
     <div className="h-full overflow-y-auto px-5 pt-2 pb-[calc(32px+env(safe-area-inset-bottom))]">
-      <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] mt-0 mb-4">Insights</h1>
+      {heading}
 
       {/* Headline stats */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="insight-stats grid grid-cols-3 gap-2 mb-4">
         <StatCard
           label="Runway"
           value={runway != null ? `${runway.toFixed(1)} mo` : '—'}
@@ -546,9 +551,9 @@ export default function ChartsScreen({ budget, onOpenProperty, onOpenWealth, onO
         />
         <StatCard
           label="Saving"
-          value={`${savingsRate}%`}
-          sub={savingsRate >= 20 ? 'On track' : 'Below 20% goal'}
-          intent={savingsRate >= 20 ? 'positive' : 'neutral'}
+          value={totals.totalInc > 0 ? `${savingsRate}%` : '—'}
+          sub={totals.totalInc > 0 ? 'of take-home pay' : 'Add income'}
+          intent="neutral"
         />
       </div>
 

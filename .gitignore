@@ -4,3 +4,4 @@ node_modules/
 .next/
 
 /public/payslip-reader/
+/src/lib/validateBudget.js

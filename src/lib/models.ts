@@ -1,3 +1,5 @@
+import type { Payslip } from './payslip'
+import type { IncomePlans } from './childcareIncome'
 export type Owner = 'NIAMH' | 'RUPERT' | 'JOINT'
 export type EntryType = 'INCOME' | 'EXPENSE' | 'SAVINGS'
 export type SpendingPriority = 'NECESSITY' | 'DISCRETIONARY' | 'NONE'
@@ -12,7 +14,7 @@ export type DebtType = 'CREDIT_CARD' | 'PERSONAL_LOAN' | 'CAR_FINANCE' | 'MORTGA
  * treat it as personal spending and understate that person's contribution.
  */
 export interface LineItem { id: string; label: string; amount: number; priority: SpendingPriority; renewalDate?: string; autoRenews?: boolean; sharedContribution?: boolean; insuranceProvider?: string; insuranceCoverAmount?: number; propertyId?: string
-  payslips?: import('./payslip').Payslip[]
+  payslips?: Payslip[]
   /** Overrides Budge's guess of whether this is a subscription or contract (shown on Renewals). */
   recurring?: 'subscription' | 'contract' | 'none'
   /** Chosen icon (a key of ITEM_ICONS); otherwise guessed from the name. */
@@ -311,7 +313,7 @@ export interface IsaRecord {
   kind: 'total' | 'payment'
   pence: number
 }
-export interface BudgetData { childcarePlans?: import("./childcareIncome").IncomePlans; isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
+export interface BudgetData { childcarePlans?: IncomePlans; isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
   /** Annual gross salary — optional, lets pension contributions be judged against the gross-based 8% minimum. */
   grossNiamh?: number; grossRupert?: number
   /** Day of the month take-home pay lands (1-31). Shared fallback from before paydays were per person. */

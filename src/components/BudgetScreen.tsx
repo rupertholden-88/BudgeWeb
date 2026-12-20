@@ -1258,7 +1258,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       <p className="text-[15px] text-muted m-0 mt-0.5 num">{timing}{asOf}</p>
 
       {/* owner filter */}
-      <div className="seg mt-4" style={{ gridTemplateColumns: '.75fr 1.3fr 1.3fr 1fr' }} role="group" aria-label="Show money for">
+      <div className={`seg people-filter mt-4 ${(['NIAMH','RUPERT','JOINT'] as const).some(t => ownerName(t).length > 8) ? 'long-names' : ''}`} role="group" aria-label="Show money for">
         {(['ALL', 'NIAMH', 'RUPERT', 'JOINT'] as const).map(t => {
           const name = t === 'ALL' ? 'All' : ownerName(t)
           return (

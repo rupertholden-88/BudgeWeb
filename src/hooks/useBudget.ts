@@ -4,12 +4,14 @@ import { useState, useEffect, useRef } from 'react'
 import { doc, onSnapshot, runTransaction } from 'firebase/firestore'
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth'
 import { BudgetSync, checkVersion, Draft, SaveStatus } from '@/lib/budgetSync'
+import { preserveBudget, readBackup } from '@/lib/backup'
 import { db, auth, provider } from '@/lib/firebase'
 import { toggleOneOff, getOrCopySnapshot, BudgetData, Category, OneOff, PolicyDetails, LineItem, Debt, Owner, EntryType, AssetType, Asset, DebtType, Property, Fuel, EnergyTariff, defaultBudgetData, calcTotals, monthlyInterest, Totals, SpendSnapshot, FinancialHealthCache, monthKey } from '@/lib/models'
 
 function uuid() { return crypto.randomUUID() }
 
 const LOCAL_KEY = 'budge-data'
+const recoveryKey = (uid?: string) => 'budge-recovery:' + (uid ?? 'guest')
 
 function mergeBudgets(incoming: BudgetData, current: BudgetData): BudgetData {
   // Union savingsHistory by owner+month — local entries preserved even if absent from cloud
@@ -160,6 +162,8 @@ export function useBudget() {
         'Your changes haven’t synced. Discard them and sign out? Cancel to keep editing or export a backup.'
       ))) return
       await signOut(auth)
+      localStorage.removeItem(recoveryKey(user.uid))
+      localStorage.removeItem(recoveryKey())
       localStorage.removeItem(LOCAL_KEY + ':' + user.uid)
       localStorage.removeItem(LOCAL_KEY)
     } catch {
@@ -662,21 +666,27 @@ export function useBudget() {
   }
 
   const getJsonString = () => JSON.stringify(data, null, 2)
-  const importFromJson = (json: string): { ok: boolean; message: string } => {
-    let parsed: any
-    try {
-      parsed = JSON.parse(json)
-    } catch (err) {
-      const where = err instanceof Error ? err.message : ''
-      return { ok: false, message: `That isn't valid JSON${where ? ` (${where})` : ''} — it may have been cut off when copying.` }
+  const previewBackup = (text?: string) => {
+    const restoring = text === undefined
+    const key = recoveryKey(user?.uid)
+    const raw = text ?? localStorage.getItem(key)
+    if (!raw) throw new Error('No recovery copy is available on this device.')
+    const parsed = readBackup(raw)
+    const before = currentData.current
+    const after = restoring ? parsed : mergeBudgets(parsed, before)
+    return {
+      before, after, restoring,
+      apply() {
+        if (before !== currentData.current || signingOut.current || user?.uid !== auth.currentUser?.uid)
+          throw new Error('Your budget changed. Review the backup again.')
+        try {
+          preserveBudget(localStorage, key, before)
+        } catch {
+          throw new Error('Couldn’t verify a recovery copy on this device. Your budget is unchanged.')
+        }
+        mutate(() => after)
+      },
     }
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.categories)) {
-      return { ok: false, message: "That's valid JSON, but not a Budge backup — it has no budget categories in it." }
-    }
-    const merged = mergeBudgets({ ...defaultBudgetData(), ...parsed, savingsHistory: parsed.savingsHistory ?? [], debts: parsed.debts ?? [] }, currentData.current)
-    // Go through mutate so an import is saved and synced like any other change.
-    mutate(() => merged)
-    return { ok: true, message: `Imported ${parsed.categories.length} categories.` }
   }
 
   const totals: Totals = calcTotals(data)
@@ -721,6 +731,6 @@ export function useBudget() {
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,
     addDebt, updateDebt, deleteDebt, combineDebts, updateItemRecurring, updateItemIcon, moveItem, moveItems, applyMoves,
-    getJsonString, importFromJson,
+    getJsonString, previewBackup,
   }
 }

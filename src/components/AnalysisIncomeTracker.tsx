@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { useBudget } from '@/hooks/useBudget'
 import PayslipReview from './PayslipReview'
@@ -18,8 +19,9 @@ export default function AnalysisIncomeTracker({ budget, onOpenBudget, defaultOpe
   })
   const totalRecorded = sources.reduce((sum, s) => sum + (s.item.payslips?.length ?? 0), 0)
   const source = sources.find(entry => entry.id === selection) ?? sources[0]
-  return <details open={defaultOpen ?? totalRecorded > 0} className="panel my-4 px-4 py-2">
+  return <details open={defaultOpen ?? totalRecorded > 0} className="income-history panel my-4 px-4 py-2">
     <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
+      <ChevronDown aria-hidden="true" className="float-right" size={18} />
       Income &amp; payslip history
       <span className="block text-caption text-muted font-normal">
         {totalRecorded > 0

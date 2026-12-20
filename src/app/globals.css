@@ -691,3 +691,29 @@ main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); 
   --flow-save: #bbcc9d;
 }
 .edit-plan { background: #c1e0e6; color: #0c393a; }
+
+.people-filter { grid-template-columns: .75fr 1.3fr 1.3fr 1fr; }
+.people-filter > button { min-height: 44px; }
+.people-filter > button > .lbl { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+@media (max-width: 460px) {
+  .people-filter.long-names { grid-template-columns: 1fr 1fr; border-radius: 22px; }
+  .wealth-sections button { font-size: 14px; }
+  .wealth-sections { gap: 12px; }
+}
+.insight-heading { display: flex; align-items: center; margin-bottom: 16px; gap: 12px; }
+.insight-heading .chapter-art {
+  flex: 1; max-width: 344px; margin: 0 0 0 auto; border-radius: 0;
+  mask-image: linear-gradient(to right, transparent, black 28%, black 91%, transparent);
+  mix-blend-mode: multiply;
+}
+[data-theme="dark"] .insight-heading .chapter-art { mix-blend-mode: normal; border-radius: 16px; mask-image: none; }
+.income-history summary { list-style: none; }
+.income-history summary::-webkit-details-marker { display: none; }
+.income-history:not([open]) summary svg { transform: rotate(-90deg); }
+.insight-stats .card { overflow-wrap: anywhere; }
+@media (max-width: 370px) {
+  .insight-stats { display: block; }
+  .insight-stats .card { display: grid; grid-template-columns: 1fr 1fr; padding: 9px 12px; margin-bottom: 6px; }
+  .insight-stats .card > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; align-self: center; text-align: right; }
+  .insight-stats .card > div { margin: 0; }
+}
