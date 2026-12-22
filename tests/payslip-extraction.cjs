@@ -176,3 +176,26 @@ test('infers unlabelled one-off bonuses from taxable pay spikes without mistakin
   const derived = deriveTaxYearPlan(slips, 2026)
   assert.equal(derived.plan.bonus, '10000.00')
 })
+
+test('scanned pay labels can contain extra spaces or missing spaces without guessing a damaged date', () => {
+  const source = 'Pay date 2501/2026\nG ross pay 3500.00\nIncome tax 500.00\nNetpay 2750.00'
+  assert.deepEqual(readPayLines(source).amounts, { gross: 3500, tax: 500, net: 2750 })
+  assert.equal(payslipPayMonth(source), '')
+  assert.deepEqual(readPayLines('Netpay YTD 9999.00\nGrosspay to date 10000.00').amounts, {})
+})
+
+test('incomplete or failing on-device AI falls back to normal payslip matching', async () => {
+  const { availablePayModel } = load('localPayslip')
+  const before = global.window
+  try {
+    for (const availability of [undefined, () => { throw Error() }, async () => { throw Error() }, async () => 'unavailable']) {
+      global.window = { LanguageModel: { create() {}, availability } }
+      assert.equal(await availablePayModel(), undefined)
+    }
+    global.window = { LanguageModel: { create() {}, availability: async () => 'available' } }
+    assert.equal(await availablePayModel(), global.window.LanguageModel)
+  } finally {
+    if (before === undefined) delete global.window
+    else global.window = before
+  }
+})

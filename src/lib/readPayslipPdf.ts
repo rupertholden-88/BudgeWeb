@@ -28,11 +28,24 @@ export async function readPayslipPdf(file: File, report: (message: string) => vo
       report('Reading scan with OCR on this device…')
       if (!ocr) {
         const { createWorker } = await import('tesseract.js')
-        ocr = await createWorker('eng', 1, {
-          workerPath: new URL('ocr.worker.js', assets).href,
-          corePath: new URL('tesseract-core-lstm.wasm.js', assets).href,
-          langPath: assets.href,
-          cacheMethod: 'none',
+        // Language-data failures can reach the error handler without ever
+        // settling createWorker. Keep them inside the importer's error path.
+        ocr = await new Promise<Awaited<ReturnType<typeof createWorker>>>((resolve, reject) => {
+          let timedOut = false
+          const timer = setTimeout(() => {
+            timedOut = true
+            reject(new Error('Scan reader unavailable'))
+          }, 45000)
+          createWorker('eng', 1, {
+            workerPath: new URL('ocr.worker.js', assets).href,
+            corePath: new URL('tesseract-core-lstm.wasm.js', assets).href,
+            langPath: assets.href,
+            cacheMethod: 'none',
+            errorHandler: reject,
+          }).then(worker => {
+            if (timedOut) void worker.terminate()
+            else resolve(worker)
+          }, reject).finally(() => clearTimeout(timer))
         })
       }
       const size = page.getViewport({ scale: 1 })
@@ -42,9 +55,13 @@ export async function readPayslipPdf(file: File, report: (message: string) => vo
       canvas.height = Math.ceil(viewport.height)
       const context = canvas.getContext('2d')
       if (!context) throw new Error('This browser could not render the PDF.')
-      await page.render({ canvasContext: context, viewport }).promise
-      pages.push((await ocr.recognize(canvas)).data.text)
-      canvas.width = canvas.height = 0
+      try {
+        await page.render({ canvasContext: context, viewport }).promise
+        pages.push((await ocr.recognize(canvas)).data.text)
+      } finally {
+        canvas.width = canvas.height = 0
+        page.cleanup()
+      }
     }
     return pages.join('\n').trim()
   } finally {

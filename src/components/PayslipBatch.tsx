@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { localModel } from '@/lib/localPayslip'
+import type { LocalModel } from '@/lib/localPayslip'
 import { fieldKeys, payFields, validMonth, type Payslip } from '@/lib/payslip'
 import { periodTaxablePay } from '@/lib/payslipHistory'
 import { readPayslipImport } from '@/lib/readPayslipImport'
@@ -21,8 +21,9 @@ function describePdfError(error: unknown, fallback: string): string {
   return fallback
 }
 
-export default function PayslipBatch({ files, history, income, currentAmount, onSave, onCancel }: {
+export default function PayslipBatch({ files, model, history, income, currentAmount, onSave, onCancel }: {
   files: File[]
+  model?: LocalModel
   history: Payslip[]
   income?: string
   currentAmount?: number
@@ -43,8 +44,6 @@ export default function PayslipBatch({ files, history, income, currentAmount, on
     let cancelled = false
     const existingMonths = new Set(history.map(slip => slip.month))
     async function read() {
-      const model = localModel()
-      const useAI = await model?.availability().then(state => state === 'available').catch(() => false)
       const results: Row[] = []
       for (let index = 0; index < files.length; index++) {
         const file = files[index]
@@ -53,7 +52,7 @@ export default function PayslipBatch({ files, history, income, currentAmount, on
         const prefix = `PDF ${index + 1} of ${files.length} · `
         let row: Row = { file, slip: { month: '', amounts: {} }, included: true, text: '', index }
         try {
-          const result = await readPayslipImport(file, useAI ? model : undefined, message => {
+          const result = await readPayslipImport(file, model, message => {
             if (!cancelled) setProgress(prefix + message)
           })
           const isSaved = Boolean(result.slip.month && existingMonths.has(result.slip.month))
