@@ -5,6 +5,7 @@ const engine = process.argv[2] || 'chromium'
 // Build small text PDFs in memory. All offsets are ASCII byte positions.
 function example(month) {
   const lines = ['Pay date 25/0'+month+'/2026','Gross pay 3500.00','Income tax 500.00','Net pay 2750.00']
+  if (month === 1) lines.splice(1,0,'BONUS PROFIT POINT 750.00')
   const stream = 'BT /F1 14 Tf 50 740 Td 25 TL '+lines.map(line=>'('+line+') Tj T*').join(' ')+' ET'
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -70,6 +71,7 @@ async function run() {
     await panel.getByText(/Download the PDF to your device/).waitFor()
     await choose(first)
     await panel.getByText('Check the figures against your payslip').waitFor()
+    assert.equal(await panel.getByLabel('Bonus in pounds').inputValue(),'750')
     assert.equal(await panel.getByLabel('Take-home pay in pounds').inputValue(),'2750')
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).categories[0].items[0].payslips?.length ?? 0),0)
     await button('Save confirmed figures').tap()
@@ -83,6 +85,8 @@ async function run() {
     await panel.getByText('Recorded pay history').waitFor()
     const item = await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).categories[0].items[0])
     assert.equal(item.amount,3000)
+    assert.equal(item.payslips[0].amounts.bonus,750)
+    assert.equal(item.payslips[0].amounts.net,2750)
     assert.deepEqual(item.payslips.map(s=>s.month),['2026-01','2026-02','2026-03'])
     await choose({name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('invalid')})
     await panel.getByText(/could not read this PDF/).waitFor()

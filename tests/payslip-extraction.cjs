@@ -199,3 +199,30 @@ test('incomplete or failing on-device AI falls back to normal payslip matching',
     else global.window = before
   }
 })
+
+test('profit point is a bonus already included in the printed take-home pay', () => {
+  const text = [
+    'Your take home pay is £2,900.00 for 25 December 2026',
+    'This is what your pay is made up of... This has been paid out for you...',
+    'Salary £3,000.00 PAYE Tax -£600.00',
+    'BONUS PROFIT POINT £750 .00',
+    'Pension Contribution -£250.00',
+    'This means your net pay is £2,900.00',
+  ].join('\n')
+  const { amounts } = readPayLines(text)
+  assert.deepEqual(amounts, { basic: 3000, net: 2900, tax: 600, pension: 250, bonus: 750 })
+  const summary = load('payslipHistory').summarizePayslips([{ month: payslipPayMonth(text), amounts }])
+  assert.equal(summary.totalBonuses, 750)
+  assert.equal(summary.bonusesInferred, false)
+  assert.equal(summary.latestNet, 2900)
+})
+
+test('profit point labels support table headers, line breaks and cumulative exclusions', () => {
+  assert.equal(readPayLines('Bonus Profit Points\n£125.50').amounts.bonus, 125.5)
+  assert.deepEqual(readPayLines('Bonus Profit Point | Net Pay\n£125.50 | £2200.00').amounts, { bonus:125.5, net:2200 })
+  assert.deepEqual(readPayLines('Bonus Profit Point YTD | Net Pay\n£550.00 | £2200.00').amounts, { net:2200 })
+  for (const line of ['BONUS PROFIT POINT YTD £500.00', 'Year to date\nBONUS PROFIT POINT £500.00',
+    'BONUS PROFIT POINT £50.00 £150.00', 'BONUS PROFIT POINT £50.00\nBonus £75.00']) {
+    assert.equal(readPayLines(line).amounts.bonus, undefined)
+  }
+})
