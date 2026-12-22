@@ -2,8 +2,23 @@ import { fieldKeys, payFields, validMonth, type PayField, type Payslip } from '.
 
 type LocalSession = { prompt(input: string): Promise<string>; destroy(): void }
 export type LocalModel = { availability(): Promise<string>; create(): Promise<LocalSession> }
-export function localModel(): LocalModel | undefined {
-  return (window as Window & { LanguageModel?: LocalModel }).LanguageModel
+// Browser AI is optional. Partial implementations can throw synchronously or
+// leave the availability check pending, even when the interface exists.
+export async function availablePayModel(): Promise<LocalModel | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const model = (window as Window & { LanguageModel?: LocalModel }).LanguageModel
+    if (typeof model?.availability !== 'function' || typeof model.create !== 'function') return
+    const state = await Promise.race([
+      model.availability(),
+      new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 1500) }),
+    ])
+    if (state === 'available') return model
+  } catch {
+    // Continue with the local PDF reader and label matching.
+  } finally {
+    clearTimeout(timer)
+  }
 }
 const aliases: Record<PayField, RegExp> = {
   net: /^(?:total\s+)?(?:net pay this period|net(?: pay| payment| wages| salary| amount)?|(?:amount|total) (?:paid|payable)|take[ -]home(?: pay)?)\b/i,
@@ -133,6 +148,9 @@ export function readPayLines(text: string): Payslip {
     }
   }
   const source = text.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-')
+    // OCR can merge words or insert spaces inside a label. Never change figures.
+    .replace(/^[ \t]*n[ \t]*e[ \t]*t[ \t]*p[ \t]*a[ \t]*y\b/gim, 'Net pay')
+    .replace(/^[ \t]*g[ \t]*r[ \t]*o[ \t]*s[ \t]*s[ \t]*p[ \t]*a[ \t]*y\b/gim, 'Gross pay')
   // Some payslips put narrative totals above a side-by-side payments/deductions table.
   const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
   const lines = source.split(/\r?\n/).flatMap(line => {

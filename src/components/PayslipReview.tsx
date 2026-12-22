@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Component, useEffect, useState, type ReactNode } from 'react'
 import { FolderOpen, FileUp, Trash2 } from 'lucide-react'
 import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip } from '@/lib/payslip'
 import PayslipBatch from './PayslipBatch'
 import { payslipPayMonth } from '@/lib/childcareIncome'
 import { enrichPayslipTaxMeta, readPayslipImport } from '@/lib/readPayslipImport'
-import { localModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
+import { availablePayModel, type LocalModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
 import { effectiveBonusesByMonth, periodTaxablePay, summarizePayslips } from '@/lib/payslipHistory'
 
 type Props = {
@@ -79,7 +79,23 @@ async function readDroppedEntries(dataTransfer: DataTransfer): Promise<File[]> {
   return collected.length ? collected : Array.from(dataTransfer.files ?? [])
 }
 
+class ImportBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <div className="py-3" role="alert">
+      <p>Budge couldn’t display the payslip importer. Check your saved months before trying again.</p>
+      <button type="button" className={button} onClick={() => this.setState({ failed: false })}>Reopen importer</button>
+    </div>
+  }
+}
+
 export default function PayslipReview(props: Props) {
+  return <ImportBoundary><PayslipPanel {...props} /></ImportBoundary>
+}
+
+function PayslipPanel(props: Props) {
   const [open, setOpen] = useState(Boolean(props.defaultOpen))
   const summary = summarizePayslips(props.history)
   return <section className="py-3 border-t border-line">
@@ -109,11 +125,16 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
   const [batch, setBatch] = useState<File[] | null>(null)
   const [dragging, setDragging] = useState(false)
   const [preview, setPreview] = useState('')
-  const [ai, setAI] = useState(false)
+  const [ai, setAI] = useState<LocalModel>()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    localModel()?.availability().then(v => setAI(v === 'available')).catch(() => setAI(false))
+    let active = true
+    void availablePayModel().then(model => {
+      // LanguageModel can be a constructor, so wrap it in a state updater.
+      if (active) setAI(() => model)
+    })
+    return () => { active = false }
   }, [])
   useEffect(() => {
     if (!pdf) { setPreview(''); return }
@@ -170,7 +191,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
   async function makeDraft(source: string) {
     const matched = readPayLines(source)
     const payMonth = payslipPayMonth(source)
-    const model = ai && localModel()
+    const model = ai
     if (model && source.trim()) {
       try {
         const slip = await readWithLocalAI(model, source)
@@ -189,13 +210,17 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
     setDraft(null)
     setMessage('Reading PDF on this device…')
     try {
-      const result = await readPayslipImport(file, ai ? localModel() : undefined, setMessage)
+      const result = await readPayslipImport(file, ai, setMessage)
       setText(result.text)
-      setMessage(result.text ? '' : 'No readable text found. You can enter the figures manually or skip this file.')
+      setMessage(!result.text ? 'No readable text found. Enter the figures manually or go back to files.'
+        : !validMonth(result.slip.month) || result.slip.amounts.net == null
+          ? 'Check the pay month and take-home pay. Fill in any missing values before saving.' : '')
       setDraft(result.slip)
     } catch (err) {
       setDraft({ month: '', amounts: {} })
-      setMessage(err instanceof Error && /20 MB|six pages/i.test(err.message)
+      setMessage(err instanceof Error && err.name === 'PasswordException'
+        ? 'This PDF is password-protected. Choose an unlocked copy or enter the figures manually.'
+        : err instanceof Error && /20 MB|six pages/i.test(err.message)
         ? err.message
         : 'Budge could not read this PDF. Enter the figures from the original or go back to files.')
     } finally { setBusy(false) }
@@ -211,6 +236,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
 
   if (batch) return <PayslipBatch
     files={batch}
+    model={ai}
     history={history}
     income={income}
     currentAmount={currentAmount}
@@ -226,6 +252,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
   />
 
   return <div className="mt-3 space-y-4 text-[15px]">
+    {message && <p role="status" className="text-label text-muted m-0">{message}</p>}
     {pdf && <div className="text-label flex flex-wrap items-center justify-between gap-2 bg-fill rounded-xl px-3 py-2">
       <span className="break-words font-medium" aria-live="polite">{filePath(pdf)}</span>
       {preview && <a className="inline-flex items-center underline min-h-[44px]" href={preview} target="_blank" rel="noreferrer">Open original PDF</a>}
@@ -506,6 +533,5 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
         </div>
       </>}
     </div>}
-    {message && <p role="status" className="text-label text-muted m-0">{message}</p>}
   </div>
 }
