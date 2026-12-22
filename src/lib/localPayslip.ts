@@ -36,6 +36,7 @@ const money = /^(?:(?:GBP|£)\s*)?(-?)\s*(?:(?:GBP|£)\s*)?((?:\d{1,3}(?:,\d{3})
 const cumulative = /\b(?:year[\s-]+to[\s-]+date|to date|Y\.?T\.?D\.?|cumulative)\b/i
 
 const columnRules: [RegExp, PayField | null][] = [
+  [/^bonus\s+(?:year[\s-]+to[\s-]+date|to date|y\.?t\.?d\.?|cumulative)\b/i, null],
   [/^(?:total\s+)?(?:gross|net|taxable|pensionable|niable)?\s*(?:pay|earnings|deductions|payments|tax|ni|nic|pension)?\s*(?:year[\s-]+to[\s-]+date|to date|y\.?t\.?d\.?|cumulative)\b/i, null],
   [/^(?:year[\s-]+to[\s-]+date|y\.?t\.?d\.?)\s+(?:gross|net|taxable|pay|deductions|tax|ni|pension)(?:\s+pay)?\b/i, null],
   [/^(?:total\s+)?(?:taxable|pensionable|niable)\s+(?:pay|gross|earnings)\b/i, null],
@@ -151,6 +152,8 @@ export function readPayLines(text: string): Payslip {
     // OCR can merge words or insert spaces inside a label. Never change figures.
     .replace(/^[ \t]*n[ \t]*e[ \t]*t[ \t]*p[ \t]*a[ \t]*y\b/gim, 'Net pay')
     .replace(/^[ \t]*g[ \t]*r[ \t]*o[ \t]*s[ \t]*s[ \t]*p[ \t]*a[ \t]*y\b/gim, 'Gross pay')
+    // Treat the full earnings label as one token in rows and column headers.
+    .replace(/\bbonus[ \t-]+profit[ \t-]*points?\b/gi, 'Bonus')
   // Some payslips put narrative totals above a side-by-side payments/deductions table.
   const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
   const lines = source.split(/\r?\n/).flatMap(line => {
