@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
 import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
 import { deriveTaxYearPlan, slipsWithEffectiveBonuses, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
+import { pickedPayslip } from '@/lib/pickedPayslip'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
@@ -115,6 +116,26 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
     (savedPlan.remainingPays !== undefined && savedPlan.remainingPays !== derived.plan.remainingPays) ||
     (savedPlan.regularPay !== undefined && derived.plan.regularPay !== undefined && savedPlan.regularPay !== derived.plan.regularPay)
   ))
+
+  async function choosePdf(input: HTMLInputElement) {
+    const picked = input.files?.[0]
+    if (!picked || busy) return
+    setBusy(true)
+    setFile(null)
+    setDraft(null)
+    setText('')
+    setStatus('Opening your PDF on this device…')
+    try {
+      const copy = await pickedPayslip(picked)
+      setFile(copy)
+      await read(copy)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Choose a downloaded copy of your PDF.')
+    } finally {
+      input.value = ''
+      setBusy(false)
+    }
+  }
 
   async function read(pdf: File, force = false) {
     setBusy(true)
@@ -230,11 +251,7 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
       </summary>
       <div className="pt-1 pb-2">
         <label className="block py-1 font-semibold">Choose latest payslip PDF
-          <input className="block max-w-full mt-1 text-label font-normal" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e => {
-            const picked = e.target.files?.[0]
-            e.target.value = ''
-            if (picked) { setFile(picked); void read(picked) }
-          }} />
+          <input className="block max-w-full mt-1 text-label font-normal" type="file" accept="application/pdf" disabled={busy} onChange={e => void choosePdf(e.currentTarget)} />
         </label>
         <p className="text-caption text-muted m-0">Only needed if your payslip prints a single cumulative YTD taxable figure that differs from the monthly slips above.</p>
       </div>

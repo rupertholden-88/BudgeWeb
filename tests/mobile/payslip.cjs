@@ -45,11 +45,33 @@ async function run() {
     await button('Insights').tap()
     const panel = page.locator('.income-history')
     await panel.locator('summary').first().tap()
-    const upload = panel.locator('input[accept*="pdf"]').first()
-    await upload.setInputFiles(first)
-    await button('Review 1 payslip').tap()
+    const choose = async file => {
+      const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        panel.getByText('Choose one PDF',{exact:true}).tap(),
+      ])
+      assert.equal(picker.isMultiple(),false)
+      await picker.setFiles(file)
+    }
+    const upload = panel.locator('input[multiple][accept*="pdf"]')
+    await choose({...first,buffer:Buffer.alloc(0)})
+    await panel.getByText(/Download the PDF to your device/).waitFor()
+    // Simulate a provider withdrawing access after a selection.
+    await page.evaluate(() => {
+      const read = FileReader.prototype.readAsArrayBuffer
+      FileReader.prototype.readAsArrayBuffer = function() {
+        window.providerFailed = true
+        FileReader.prototype.readAsArrayBuffer = read
+        throw new DOMException('Read failed','NotReadableError')
+      }
+    })
+    await choose(first)
+    await page.waitForFunction(()=>window.providerFailed)
+    await panel.getByText(/Download the PDF to your device/).waitFor()
+    await choose(first)
     await panel.getByText('Check the figures against your payslip').waitFor()
     assert.equal(await panel.getByLabel('Take-home pay in pounds').inputValue(),'2750')
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).categories[0].items[0].payslips?.length ?? 0),0)
     await button('Save confirmed figures').tap()
     await panel.getByText('Confirmed figures saved.').waitFor()
     await upload.setInputFiles([second,third])
@@ -62,13 +84,18 @@ async function run() {
     const item = await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')).categories[0].items[0])
     assert.equal(item.amount,3000)
     assert.deepEqual(item.payslips.map(s=>s.month),['2026-01','2026-02','2026-03'])
-    await upload.setInputFiles({name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('invalid')})
-    await button('Review 1 payslip').tap()
+    await choose({name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('invalid')})
     await panel.getByText(/could not read this PDF/).waitFor()
     await button('Back to files').tap()
     await panel.getByText('Recorded pay history').waitFor()
+    const tracker = panel.locator('summary').filter({hasText:'Tax-year income tracker'})
+    if (!await tracker.evaluate(el=>el.parentElement.open)) await tracker.tap()
+    await panel.locator('summary').filter({hasText:'Read cumulative taxable pay'}).tap()
+    await panel.getByLabel('Choose latest payslip PDF').setInputFiles(first)
+    await panel.getByText(/Taxable pay to date was unclear/).waitFor()
+    assert.equal(await panel.getByLabel('Pay date for this tax year').inputValue(),'2026-01-25')
     assert.deepEqual(errors,[])
-    console.log(engine,'passed single, batch, reload, unchanged salary and damaged file')
+    console.log(engine,'passed file chooser, unavailable file, retry, single, batch, reload, unchanged salary and damaged file')
   } finally { await browser.close() }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

@@ -3,6 +3,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { FolderOpen, FileUp, Trash2 } from 'lucide-react'
 import { changes, fieldKeys, payFields, previousMonth, validMonth, type Payslip } from '@/lib/payslip'
+import { pickedPayslip } from '@/lib/pickedPayslip'
 import PayslipBatch from './PayslipBatch'
 import { payslipPayMonth } from '@/lib/childcareIncome'
 import { enrichPayslipTaxMeta, readPayslipImport } from '@/lib/readPayslipImport'
@@ -138,7 +139,9 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
   }, [])
   useEffect(() => {
     if (!pdf) { setPreview(''); return }
-    const url = URL.createObjectURL(pdf)
+    let url: string
+    try { url = URL.createObjectURL(pdf) }
+    catch { setPreview(''); return }
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [pdf])
@@ -172,6 +175,23 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
         : '')
       return [...current, ...added]
     })
+  }
+
+  async function chooseOne(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    if (!file || busy) return
+    setBusy(true)
+    setMessage('Opening your PDF on this device…')
+    try {
+      const copy = await pickedPayslip(file)
+      setPdf(copy)
+      await reviewPdf(copy)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Choose a downloaded copy of your PDF.')
+    } finally {
+      input.value = ''
+      setBusy(false)
+    }
   }
 
   function addFromInput(input: HTMLInputElement) {
@@ -254,7 +274,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
   return <div className="mt-3 space-y-4 text-[15px]">
     {message && <p role="status" className="text-label text-muted m-0">{message}</p>}
     {pdf && <div className="text-label flex flex-wrap items-center justify-between gap-2 bg-fill rounded-xl px-3 py-2">
-      <span className="break-words font-medium" aria-live="polite">{filePath(pdf)}</span>
+      <span className="min-w-0 break-all font-medium" aria-live="polite">{filePath(pdf)}</span>
       {preview && <a className="inline-flex items-center underline min-h-[44px]" href={preview} target="_blank" rel="noreferrer">Open original PDF</a>}
     </div>}
 
@@ -266,15 +286,20 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
         className={`rounded-2xl border border-dashed p-4 transition-colors ${dragging ? 'border-ink bg-fill' : 'border-line-2'}`}
       >
         <p className="m-0 text-label text-ink font-medium">
-          Upload a folder of monthly GBP payslips or add multiple PDFs
+          Import monthly GBP payslips
         </p>
         <p className="mt-1 mb-3 text-caption text-muted">
-          Drop a folder or PDFs here, or use the buttons below. If your device picker only selects one file at a time, open it again to keep adding to the batch. Everything stays on your device.
+          {queue.length ? 'Add more files or review the list below.' : 'Choose one PDF to review immediately, or add several files before reviewing.'} PDFs stay on this device. Only confirmed figures are saved with your budget.
         </p>
         <div className="flex flex-wrap gap-2">
+          {!queue.length && <label className="inline-flex items-center gap-2 min-h-[44px] rounded-xl bg-ink text-on-ink px-4 font-semibold cursor-pointer focus-within:ring-2">
+            <FileUp size={16} aria-hidden="true" />
+            {busy ? 'Opening…' : 'Choose one PDF'}
+            <input className="sr-only" type="file" accept="application/pdf" disabled={busy} onChange={e => void chooseOne(e.currentTarget)} />
+          </label>}
           <label className={`${button} inline-flex items-center gap-2`}>
             <FileUp size={16} aria-hidden="true" />
-            <span>{queue.length ? 'Add more PDFs' : 'Choose payslip PDFs'}</span>
+            <span>{queue.length ? 'Add more PDFs' : 'Add multiple PDFs'}</span>
             <input className="sr-only" type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={e => addFromInput(e.currentTarget)} />
           </label>
           <label className={`${button} inline-flex items-center gap-2`}>
@@ -307,7 +332,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
         </div>
       </div>}
 
-      {queue.length === 0 && (
+      {!busy && queue.length === 0 && (
         <details className="text-label">
           <summary className="cursor-pointer min-h-[44px] py-2 text-muted underline underline-offset-2">
             Paste payslip text or enter a month manually
