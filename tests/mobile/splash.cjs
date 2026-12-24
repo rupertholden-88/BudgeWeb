@@ -25,14 +25,14 @@ async function run() {
       const splash = page.locator('.splash')
       await splash.locator('.wordmark').waitFor()
       assert.equal(await splash.locator('.wordmark').textContent(), 'Budge.')
-      const art = await splash.locator('.coast-art').evaluate(el => getComputedStyle(el).backgroundImage)
-      assert.ok(art.includes(dark ? 'night.webp' : 'coast.webp'))
-      await page.evaluate(async () => {
-        await document.fonts.ready
-        const image = new Image()
-        image.src = getComputedStyle(document.querySelector('.coast-art')).backgroundImage.split('"')[1]
-        await image.decode()
-      })
+      assert.equal(await splash.locator('svg, img, .coast-art').count(), 0)
+      assert.equal(await splash.evaluate(el => getComputedStyle(el).backgroundColor),
+        dark ? 'rgb(0, 32, 41)' : 'rgb(0, 69, 63)')
+      await page.evaluate(async () => { await document.fonts.ready })
+      const logo = await splash.locator('.wordmark').boundingBox()
+      const viewport = page.viewportSize()
+      assert.ok(Math.abs(logo.x + logo.width / 2 - viewport.width / 2) < 1)
+      assert.ok(Math.abs(logo.y + logo.height / 2 - viewport.height / 2) < 1)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
       if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+engine+'-'+(dark?'night':'day')+'.png',scale:'css'})
       await page.close()

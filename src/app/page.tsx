@@ -193,16 +193,7 @@ export default function HomePage() {
   if (loading) return (
     <div className="splash" role="status">
       <span className="sr-only">Opening Budge…</span>
-      <div className="splash-title" aria-hidden="true">
-        <Brand />
-        <span>Your financial life, together.</span>
-      </div>
-      <div className="coast-art" aria-hidden="true" />
-      <div className="splash-shore" aria-hidden="true">
-        <svg width="54" height="12" viewBox="0 0 54 12" fill="none">
-          <path d="M2 6 Q8 0 14 6 T26 6 T38 6 T52 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
-      </div>
+      <div aria-hidden="true"><Brand /></div>
     </div>
   )
 

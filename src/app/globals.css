@@ -477,42 +477,17 @@ button:active { opacity: .7; }
 .logo-tile b span { color: #B25B4C; }
 .wordmark { font-family: 'DM Serif Display', serif; font-size: 24px; letter-spacing: -0.01em; line-height: 1; color: var(--ink); }
 
-/* The opening screen shares Home’s coastline and follows the saved theme. */
 .splash {
   background: var(--life-sea);
   color: #fff6e3;
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: 1fr auto auto;
-  text-align: center;
-}
-.splash-title {
-  align-self: center;
-  padding: max(16px, env(safe-area-inset-top)) 16px 0;
-  font-size: clamp(16px, 4.4vw, 20px);
+  place-items: center;
 }
 .splash .wordmark {
   display: block;
   color: inherit;
-  font-size: clamp(54px, min(24vw, 15dvh), 116px);
-  margin-bottom: 12px;
-}
-.splash .coast-art {
-  width: 100%;
-  aspect-ratio: auto;
-  height: min(62vw, 48dvh);
-  background-size: cover;
-  background-position: center 62%;
-}
-.splash-shore {
-  display: grid;
-  place-items: center;
-  background: var(--bg);
-  color: var(--ink);
-  padding: 3dvh 0 max(5dvh, env(safe-area-inset-bottom));
-}
-@media (min-aspect-ratio: 3/2) {
-  .splash .coast-art { background-size: 100% 100%; }
+  font-size: clamp(54px, min(24vw, 20dvh), 116px);
 }
 
 /* Motion: short opacity fades only. */
