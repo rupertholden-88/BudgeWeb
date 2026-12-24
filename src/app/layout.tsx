@@ -8,7 +8,7 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'Budge',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icons/budge-192.png', apple: '/icons/budge-192.png' },
+  icons: { icon: '/icons/budge-bold-192.png', apple: '/icons/budge-bold-180.png' },
   appleWebApp: { capable: true, title: 'Budge', statusBarStyle: 'default' },
   description: 'Your financial life, together. Plan your month, manage bills and follow your wealth.',
 }
