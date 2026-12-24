@@ -8,19 +8,20 @@ async function run() {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch({ executablePath:process.env.BROWSER_PATH })
   try {
     for (const dark of [false, true]) {
-      const page = await browser.newPage(devices[engine === 'webkit' ? 'iPhone 13' : 'Pixel 7'])
-      page.setDefaultTimeout(15000)
-      await page.addInitScript(value => localStorage.setItem('budge-dark-mode',String(value)), dark)
-      // Hold hydration so the actual initial HTML can be inspected without adding an app delay.
-      let resume
-      const ready = new Promise(resolve => { resume = resolve })
-      await page.route('**/*', async route => {
-        const request = route.request()
-        if (!request.url().startsWith(url + '/')) return route.abort()
-        if (request.resourceType() === 'script') await ready
-        await route.continue()
-      })
-      await page.goto(url, {waitUntil:'commit'})
+      // Inspect the initial HTML separately so blocked scripts cannot affect a normal launch.
+      const openPage = async (initialOnly) => {
+        const page = await browser.newPage(devices[engine === 'webkit' ? 'iPhone 13' : 'Pixel 7'])
+        await page.addInitScript(value => localStorage.setItem('budge-dark-mode',String(value)), dark)
+        await page.route('**/*', route => {
+          const request = route.request()
+          if (!request.url().startsWith(url + '/')) return route.abort()
+          if (initialOnly && request.resourceType() === 'script') return route.abort()
+          return route.continue()
+        })
+        await page.goto(url)
+        return page
+      }
+      const page = await openPage(true)
       const splash = page.locator('.splash')
       await splash.locator('.wordmark').waitFor()
       assert.equal(await splash.locator('.wordmark').textContent(), 'Budge.')
@@ -34,10 +35,11 @@ async function run() {
       })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
       if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+engine+'-'+(dark?'night':'day')+'.png',scale:'css'})
-      resume()
-      await page.getByRole('button',{name:'Get started'}).waitFor()
-      assert.equal(await splash.count(),0)
       await page.close()
+      const launch = await openPage(false)
+      await launch.getByRole('button',{name:'Get started'}).waitFor()
+      assert.equal(await launch.locator('.splash').count(),0)
+      await launch.close()
     }
     console.log(engine, 'splash passed')
   } finally { await browser.close() }
