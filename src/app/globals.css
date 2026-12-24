@@ -471,44 +471,48 @@ button:active { opacity: .7; }
 
 .hairline-v { width: 1px; align-self: stretch; background: var(--line); }
 
-/* Logo: a miniature of the splash monogram. */
+/* Logo tile. */
 .logo-tile { width: 34px; height: 34px; border-radius: 9px; background: #14141E; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); flex: none; }
 .logo-tile b { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 24px; line-height: 1; letter-spacing: -0.01em; color: #F0EDE6; transform: translate(1px, 1px); }
 .logo-tile b span { color: #B25B4C; }
 .wordmark { font-family: 'DM Serif Display', serif; font-size: 24px; letter-spacing: -0.01em; line-height: 1; color: var(--ink); }
 
-/* Night Ledger splash — deep ink in both themes, by design */
+/* The opening screen shares Home’s coastline and follows the saved theme. */
 .splash {
-  background: #14141E;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  background: var(--life-sea);
+  color: #fff6e3;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  text-align: center;
 }
-.splash-monogram {
-  font-family: 'DM Serif Display', serif;
-  font-size: 96px;
-  line-height: 1;
-  color: #F0EDE6;
-  animation: splashIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+.splash-title {
+  align-self: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px 0;
+  font-size: clamp(16px, 4.4vw, 20px);
 }
-.splash-monogram span { color: #B25B4C; }
-.splash-tag {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.42em;
-  padding-left: 0.42em;
-  color: #6E6E82;
-  margin-top: 18px;
-  animation: splashTag 0.8s ease 0.25s both;
+.splash .wordmark {
+  display: block;
+  color: inherit;
+  font-size: clamp(54px, min(24vw, 15dvh), 116px);
+  margin-bottom: 12px;
 }
-@keyframes splashIn {
-  from { opacity: 0; filter: blur(10px); transform: scale(1.06); }
-  to   { opacity: 1; filter: blur(0);    transform: scale(1); }
+.splash .coast-art {
+  width: 100%;
+  aspect-ratio: auto;
+  height: min(62vw, 48dvh);
+  background-size: cover;
+  background-position: center 62%;
 }
-@keyframes splashTag {
-  from { opacity: 0; letter-spacing: 0.3em; }
-  to   { opacity: 1; letter-spacing: 0.42em; }
+.splash-shore {
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 3dvh 0 max(5dvh, env(safe-area-inset-bottom));
+}
+@media (min-aspect-ratio: 3/2) {
+  .splash .coast-art { background-size: 100% 100%; }
 }
 
 /* Motion: short opacity fades only. */
