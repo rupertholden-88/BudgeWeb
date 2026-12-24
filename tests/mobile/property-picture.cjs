@@ -38,7 +38,7 @@ async function run() {
     await input.setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:portrait})
     await button('Full picture').waitFor()
     assert.equal(await button('Full picture').getAttribute('aria-pressed'),'true')
-    assert.equal(await page.locator('img[alt="Orchard"]').evaluate(img=>img.style.objectFit),'contain')
+    assert.equal(await page.locator('img[alt="Orchard"]').evaluate(img=>getComputedStyle(img).objectFit),'contain')
     await button('Full picture').tap()
     const frame = await page.locator('img[alt="Orchard"]').evaluate(img => {
       const bounds = img.getBoundingClientRect(), outer = img.parentElement.getBoundingClientRect()
