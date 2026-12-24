@@ -95,7 +95,7 @@ async function run() {
     await button('Add picture for Orchard').waitFor()
     const budget = await page.evaluate(()=>JSON.parse(localStorage.getItem('budge-data')))
     assert.equal(budget.debts[0].monthlyPayment,450)
-    assert.deepEqual(Object.keys(budget.properties[0]).sort(),['estimatedValue','id','label','owner'])
+    assert.deepEqual(Object.keys(budget.properties[0]).sort(),['estimatedValue','id','isMainResidence','label','owner'])
     assert.deepEqual(errors,[])
     console.log(engine,'property picture passed')
   } finally { await browser.close() }
