@@ -403,23 +403,23 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
         />
       )}
       <div className={`card mb-3 overflow-hidden ${ownerBorderClass(p.owner)}`}>
-        <div className="flex items-center gap-2 px-3 pt-2.5 pb-2">
-          <div className="flex-1 min-w-0">
-            <TapToEdit value={p.label} onSave={v => set({ label: v })} className="text-sm font-semibold block" />
-            <div className="flex gap-1 flex-wrap mt-1">
-              {p.isMainResidence && <span className="pill pill-accent"><Home size={9} /> Main residence</span>}
-              {p.isLet && <span className="pill pill-warn">Let</span>}
-              <span className="pill">{ownerName(p.owner)}</span>
+        <div className={`grid items-center gap-3 p-3 ${expanded ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[clamp(60px,20vw,78px)_minmax(0,1fr)_auto]'}`}>
+          <PropertyPicture key={budget.user?.uid ?? ''} uid={budget.user?.uid ?? ''} id={p.id} label={p.label}
+            expanded={expanded} onExpand={() => setExpanded(true)} />
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <TapToEdit value={p.label} onSave={v => set({ label: v })} className="text-[16px] leading-tight font-semibold block" />
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-caption text-muted">Value</span>
+              <AmountCell value={p.estimatedValue} onChange={v => set({ estimatedValue: v })} className="!px-0 !text-left font-serif !text-lg max-w-full" />
             </div>
-          </div>
-          <div className="text-right">
-            <div className="text-caption text-muted">Value</div>
-            <AmountCell value={p.estimatedValue} onChange={v => set({ estimatedValue: v })} className="!px-0 font-serif !text-lg" />
+            <div className="flex gap-1 flex-wrap mt-1 [&>.pill]:whitespace-normal">
+              <span className="pill">{ownerName(p.owner)}</span>
+              {p.isMainResidence && <span className="pill pill-accent"><Home size={10} /> Main residence</span>}
+              {p.isLet && <span className="pill pill-warn">Let</span>}
+            </div>
           </div>
           <ExpandButton expanded={expanded} onClick={() => setExpanded(e => !e)} label={expanded ? `Collapse ${p.label}` : `Expand ${p.label}`} />
         </div>
-
-        <PropertyPicture key={budget.user?.uid ?? ''} uid={budget.user?.uid ?? ''} id={p.id} label={p.label} />
 
         <div className="grid grid-cols-3 gap-2 px-3 py-2.5 border-t border-border text-center">
           <div>

@@ -6,14 +6,17 @@ import { loadPicture, preparePicture, savePicture, type Picture } from '@/lib/pr
 import { Sheet } from './BudgetScreen'
 import { ConfirmDelete } from './ui'
 
-function Artwork({ picture, label }: { picture: Picture; label: string }) {
+function Artwork({ picture, label, compact }: { picture: Picture; label: string; compact?: boolean }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
     const src = URL.createObjectURL(new Blob([picture.image], { type: 'image/jpeg' }))
     setUrl(src)
     return () => URL.revokeObjectURL(src)
   }, [picture.image])
-  return <div className={`relative grid place-items-center overflow-hidden rounded-[18px] aspect-[3/2] ${picture.fit ? 'p-2.5 bg-[#f5eddd] shadow-[inset_0_0_0_1px_#54391312]' : 'bg-fill'}`}>
+  if (compact) return <div className="picture-mat aspect-[3/4]">
+    {url && <img src={url} alt={label} className="w-full h-full object-cover" style={{ objectPosition: picture.position + '% ' + picture.position + '%' }} />}
+  </div>
+  return <div className={`relative grid place-items-center overflow-hidden rounded-[18px] aspect-[3/2] ${picture.fit ? 'p-2.5 picture-mat' : 'bg-fill'}`}>
     {url && <img src={url} alt={label}
       className={picture.fit ? 'absolute object-contain shadow-[0_2px_8px_#47351e26,0_0_0_1px_#47351e12]' : 'absolute inset-0 w-full h-full object-cover'}
       style={picture.fit ? {
@@ -23,7 +26,9 @@ function Artwork({ picture, label }: { picture: Picture; label: string }) {
   </div>
 }
 
-export default function PropertyPicture({ uid, id, label }: { uid: string; id: string; label: string }) {
+export default function PropertyPicture({ uid, id, label, expanded, onExpand }: {
+  uid: string; id: string; label: string; expanded: boolean; onExpand: () => void
+}) {
   const [saved, setSaved] = useState<Picture | null>(null)
   const [draft, setDraft] = useState<Picture | null>(null)
   const [editing, setEditing] = useState(false)
@@ -63,15 +68,19 @@ export default function PropertyPicture({ uid, id, label }: { uid: string; id: s
     finally { setBusy(false) }
   }
 
-  return <div className={saved ? 'px-3 pb-3' : 'px-3 pb-2'}>
+  return <div className={expanded ? 'col-span-full row-start-2' : 'min-w-0'}>
     <button type="button" disabled={busy}
-      className={saved ? 'block w-full relative rounded-[18px] overflow-hidden' : 'flex items-center justify-center gap-2 min-h-[44px] w-full rounded-xl bg-fill text-label font-semibold'}
-      aria-label={(saved ? 'Edit picture for ' : 'Add picture for ') + label}
-      onClick={() => { setDraft(saved); setEditing(true) }}>
+      className={`relative flex w-full items-center justify-center gap-2 overflow-hidden text-ink ${expanded ? 'min-h-[44px] rounded-[18px]' : 'aspect-[3/4] rounded-xl flex-col'} ${saved ? '' : 'bg-fill text-caption font-semibold'}`}
+      aria-label={(!saved ? 'Add picture for ' : expanded ? 'Edit picture for ' : 'Show full picture for ') + label}
+      onClick={() => {
+        if (saved && !expanded) return onExpand()
+        setDraft(saved)
+        setEditing(true)
+      }}>
       {saved ? <>
-        <Artwork picture={saved} label={label} />
-        <span className="absolute bottom-2 right-2 grid place-items-center size-[44px] rounded-full bg-panel text-ink shadow-sm"><Pencil size={16} /></span>
-      </> : <><ImagePlus size={17} /> Add picture</>}
+        <div className="w-full"><Artwork picture={saved} label={label} compact={!expanded} /></div>
+        {expanded && <span className="absolute bottom-2 right-2 grid place-items-center size-[44px] rounded-full bg-panel text-ink shadow-sm"><Pencil size={16} /></span>}
+      </> : <><ImagePlus size={expanded ? 17 : 24} strokeWidth={1.5} /><span className="leading-tight">Add picture</span></>}
     </button>
     {!editing && error && <p role="alert">{error}</p>}
     {editing && <Sheet title="Property picture" onClose={close}>
