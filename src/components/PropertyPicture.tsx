@@ -9,7 +9,7 @@ import { ConfirmDelete } from './ui'
 function Artwork({ picture, label }: { picture: Picture; label: string }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
-    const src = URL.createObjectURL(picture.image)
+    const src = URL.createObjectURL(new Blob([picture.image], { type: 'image/jpeg' }))
     setUrl(src)
     return () => URL.revokeObjectURL(src)
   }, [picture.image])

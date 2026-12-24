@@ -163,11 +163,11 @@ export function useBudget() {
         'Your changes haven’t synced. Discard them and sign out? Cancel to keep editing or export a backup.'
       ))) return
       await signOut(auth)
-      await clearPictures(user.uid).catch(() => window.alert('Couldn’t clear property pictures. Clear Budge site data on this device if you share it.'))
       localStorage.removeItem(recoveryKey(user.uid))
       localStorage.removeItem(recoveryKey())
       localStorage.removeItem(LOCAL_KEY + ':' + user.uid)
       localStorage.removeItem(LOCAL_KEY)
+      await clearPictures(user.uid).catch(() => window.alert('Couldn’t clear property pictures. Clear Budge site data on this device if you share it.'))
     } catch {
       setRestart(n => n + 1)
       window.alert('Couldn’t finish signing out and clearing this device. Check your account before leaving.')
