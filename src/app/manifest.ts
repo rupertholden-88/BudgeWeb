@@ -12,9 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#00453F',
     theme_color: '#00453F',
     icons: [
-      { src: '/icons/budge-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icons/budge-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icons/budge-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/budge-bold-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/budge-bold-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/budge-bold-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
 }
