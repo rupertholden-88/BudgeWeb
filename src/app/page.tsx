@@ -166,7 +166,8 @@ export default function HomePage() {
 
   // Wait for both the local and cloud reads, so we don't prompt for names
   // before an existing budget has had a chance to load.
-  const needsSetup = !authLoading && !cloudLoading && !localLoading && !setupDone && !data.nameNiamh && !data.nameRupert
+  const loading = authLoading || cloudLoading || localLoading
+  const needsSetup = !loading && !setupDone && !data.nameNiamh && !data.nameRupert
 
   // The installed app can request a status bar colour, but the OS draws its icons.
   const coastHeader = !mortgageId && (screen === 'home' || needsSetup)
@@ -176,7 +177,7 @@ export default function HomePage() {
     const root = document.documentElement
     const mobile = window.matchMedia('(max-width: 1023px)')
     const sync = () => {
-      const token = coastHeader && mobile.matches ? '--life-sea' : '--bg'
+      const token = loading || (coastHeader && mobile.matches) ? '--life-sea' : '--bg'
       meta.content = getComputedStyle(root).getPropertyValue(token).trim()
     }
     sync()
@@ -187,12 +188,21 @@ export default function HomePage() {
       observer.disconnect()
       mobile.removeEventListener('change', sync)
     }
-  }, [coastHeader])
+  }, [coastHeader, loading])
 
-  if (authLoading || cloudLoading || localLoading) return (
-    <div className="splash h-[100dvh]">
-      <div className="splash-monogram">B<span>.</span></div>
-      <div className="splash-tag">Budge</div>
+  if (loading) return (
+    <div className="splash" role="status">
+      <span className="sr-only">Opening Budge…</span>
+      <div className="splash-title" aria-hidden="true">
+        <Brand />
+        <span>Your financial life, together.</span>
+      </div>
+      <div className="coast-art" aria-hidden="true" />
+      <div className="splash-shore" aria-hidden="true">
+        <svg width="54" height="12" viewBox="0 0 54 12" fill="none">
+          <path d="M2 6 Q8 0 14 6 T26 6 T38 6 T52 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      </div>
     </div>
   )
 
