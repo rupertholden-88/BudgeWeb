@@ -1,4 +1,5 @@
 'use client'
+import PropertyPicture from './PropertyPicture'
 import { insurancePolicies } from '@/lib/insurance'
 
 import { useState, useEffect, useRef } from 'react'
@@ -417,6 +418,8 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
           </div>
           <ExpandButton expanded={expanded} onClick={() => setExpanded(e => !e)} label={expanded ? `Collapse ${p.label}` : `Expand ${p.label}`} />
         </div>
+
+        <PropertyPicture key={budget.user?.uid ?? ''} uid={budget.user?.uid ?? ''} id={p.id} label={p.label} />
 
         <div className="grid grid-cols-3 gap-2 px-3 py-2.5 border-t border-border text-center">
           <div>
