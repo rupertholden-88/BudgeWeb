@@ -5,6 +5,7 @@ import { doc, onSnapshot, runTransaction } from 'firebase/firestore'
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth'
 import { BudgetSync, checkVersion, Draft, SaveStatus } from '@/lib/budgetSync'
 import { preserveBudget, readBackup } from '@/lib/backup'
+import { clearPictures, savePicture } from '@/lib/propertyPicture'
 import { db, auth, provider } from '@/lib/firebase'
 import { toggleOneOff, getOrCopySnapshot, BudgetData, Category, OneOff, PolicyDetails, LineItem, Debt, Owner, EntryType, AssetType, Asset, DebtType, Property, Fuel, EnergyTariff, defaultBudgetData, calcTotals, monthlyInterest, Totals, SpendSnapshot, FinancialHealthCache, monthKey } from '@/lib/models'
 
@@ -162,6 +163,7 @@ export function useBudget() {
         'Your changes haven’t synced. Discard them and sign out? Cancel to keep editing or export a backup.'
       ))) return
       await signOut(auth)
+      await clearPictures(user.uid).catch(() => window.alert('Couldn’t clear property pictures. Clear Budge site data on this device if you share it.'))
       localStorage.removeItem(recoveryKey(user.uid))
       localStorage.removeItem(recoveryKey())
       localStorage.removeItem(LOCAL_KEY + ':' + user.uid)
@@ -482,6 +484,7 @@ export function useBudget() {
   }
 
   const deleteProperty = (id: string) => {
+    void savePicture(user?.uid ?? '', id, null).catch(() => window.alert('Couldn’t remove the local property picture.'))
     mutate(b => ({
       ...b,
       properties: (b.properties ?? []).filter(p => p.id !== id),
