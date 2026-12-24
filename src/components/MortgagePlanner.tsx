@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarDays, Home, Pencil, X } from 'lucide-react'
 import { Debt, MortgageDetails, Owner, fmt, fmtBudget, propertySummaries } from '@/lib/models'
 import { dateKey, localDate, mortgageImpact, mortgagePayment, mortgageReviews, mortgageScenario } from '@/lib/mortgage'
 import { mortgageLtv } from '@/lib/mortgageRates'
+import PropertyPicture from './PropertyPicture'
 import MortgageMarketRates from './MortgageMarketRates'
 import { inputClass, useModal } from './ui'
 
@@ -58,7 +59,11 @@ export default function MortgagePlanner({ budget, debtId, onClose }: { budget: B
       <div className="overflow-y-auto flex-1 px-5 pt-5 pb-[calc(24px+env(safe-area-inset-bottom))]">
         {view !== 'overview' && <div className="seg grid-cols-2 mb-5 lg:max-w-[460px]" role="group" aria-label="Mortgage planner view"><button aria-pressed={view === 'details'} onClick={() => setView('details')}>Details</button><button aria-pressed={view === 'rates'} onClick={() => setView('rates')}>Explore rates</button></div>}
         {view === 'overview' && <div className="max-w-[600px] mx-auto space-y-4">
-          <div className="chapter-art cottage" aria-hidden="true" />
+          {property
+            ? <PropertyPicture key={JSON.stringify([budget.user?.uid, property.id])} uid={budget.user?.uid ?? ''} id={property.id} label={property.label} />
+            : <button className="relative block w-full chapter-art cottage" onClick={() => setView('details')}>
+              <span className="absolute bottom-2 right-2 bg-panel text-ink text-label font-semibold rounded-full px-3 min-h-[44px] inline-flex items-center">Link a property to add a picture</span>
+            </button>}
           <section className="panel p-5"><div className="flex items-center gap-2 text-label text-muted"><Home size={18} /> Current monthly payment</div><div className="text-[42px] font-semibold num mt-2">{fmtBudget(debt.monthlyPayment)}</div><div className="flex justify-between border-t border-line mt-4 pt-3 text-label"><span>Outstanding balance</span><b className="num">{fmt(debt.currentBalance)}</b></div><div className="flex justify-between mt-3 text-label"><span>Current rate</span><b>{debt.interestRate > 0 || debt.mortgage?.rateConfirmed ? `${debt.interestRate}%` : 'Not confirmed'}</b></div><p className="text-caption text-muted mb-0 mt-2">Balance as of {dateText(debt.mortgage?.balanceDate)}</p></section>
           <section className="rounded-2xl bg-fill p-4"><div className="flex items-center gap-2 text-label font-medium"><CalendarDays size={18} /> Current deal ends</div><div className="text-[22px] font-semibold mt-1">{dateText(debt.mortgage?.dealEnds)}</div><p className="text-label text-muted mt-1 mb-0">{review ? review.stage === 'ended' ? 'Deal-end date passed. Confirm your current rate and payment.' : `Review from ${dateText(review.reviewFrom)}` : 'Add your deal-end date for renewal reminders. Tracker or variable deals may not have one.'}</p></section>
           <button onClick={() => setView('rates')} className="w-full rounded-xl min-h-[50px] bg-ink text-on-ink font-semibold">Explore market rates and payments</button>
