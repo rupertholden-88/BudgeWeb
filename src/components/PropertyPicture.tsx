@@ -63,19 +63,20 @@ export default function PropertyPicture({ uid, id, label }: { uid: string; id: s
     finally { setBusy(false) }
   }
 
-  return <div>
-    <button type="button" className="block w-full relative rounded-[18px] overflow-hidden" disabled={busy}
-      aria-label={saved ? 'Edit property picture' : 'Add property picture'}
+  return <div className={saved ? 'px-3 pb-3' : 'px-3 pb-2'}>
+    <button type="button" disabled={busy}
+      className={saved ? 'block w-full relative rounded-[18px] overflow-hidden' : 'flex items-center justify-center gap-2 min-h-[44px] w-full rounded-xl bg-fill text-label font-semibold'}
+      aria-label={(saved ? 'Edit picture for ' : 'Add picture for ') + label}
       onClick={() => { setDraft(saved); setEditing(true) }}>
-      {saved ? <Artwork picture={saved} label={label} /> : <div className="chapter-art cottage" style={{ margin: 0 }} />}
-      <span className="absolute bottom-2 right-2 inline-flex items-center gap-2 min-h-[44px] rounded-full px-3 bg-panel text-ink text-label font-semibold shadow-sm">
-        {saved ? <Pencil size={16} /> : <><ImagePlus size={17} /> Add picture</>}
-      </span>
+      {saved ? <>
+        <Artwork picture={saved} label={label} />
+        <span className="absolute bottom-2 right-2 grid place-items-center size-[44px] rounded-full bg-panel text-ink shadow-sm"><Pencil size={16} /></span>
+      </> : <><ImagePlus size={17} /> Add picture</>}
     </button>
     {!editing && error && <p role="alert">{error}</p>}
     {editing && <Sheet title="Property picture" onClose={close}>
       <h2 className="life-title break-words">{label}</h2>
-      <p className="text-label text-muted mb-4">Choose a photo or watercolour for this property’s mortgages. It stays in this browser, outside sync and backups. Signing out or clearing site data removes it.</p>
+      <p className="text-label text-muted mb-4">Choose a photo or watercolour for this property. It stays in this browser, outside sync and backups. Signing out or clearing site data removes it.</p>
       {draft && <>
         <Artwork picture={draft} label={label} />
         <div className="seg grid-cols-2 my-3 [&>button]:min-h-[44px]" role="group" aria-label="Picture framing">
@@ -96,7 +97,7 @@ export default function PropertyPicture({ uid, id, label }: { uid: string; id: s
       {error && <p role="alert" className="text-label">{error}</p>}
       {draft && <button className="w-full mt-3 min-h-[48px] bg-ink text-on-ink font-semibold rounded-xl disabled:opacity-50" disabled={busy} onClick={() => void commit(draft)}>Save picture</button>}
       {saved && <button className="w-full min-h-[48px] underline text-label" disabled={busy} onClick={() => setRemoving(true)}>Remove picture</button>}
-      {removing && <ConfirmDelete title="Remove this picture?" label={label} detail="This restores the original illustration on this device. Your original file stays in your library." confirmLabel="Remove" onCancel={() => setRemoving(false)} onConfirm={() => void commit(null)} />}
+      {removing && <ConfirmDelete title="Remove this picture?" label={label} detail="This removes the picture from this property card on this device. Your original file stays in your library." confirmLabel="Remove" onCancel={() => setRemoving(false)} onConfirm={() => void commit(null)} />}
     </Sheet>}
   </div>
 }
