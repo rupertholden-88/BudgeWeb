@@ -1,6 +1,6 @@
 import { openDB, type DBSchema } from 'idb'
 
-export type Picture = { image: ArrayBuffer; fit: boolean; position: number }
+export type Picture = { image: ArrayBuffer; ratio: number; fit: boolean; position: number }
 interface Pictures extends DBSchema {
   pictures: { key: [string, string]; value: Picture }
 }
@@ -51,7 +51,7 @@ export async function preparePicture(file: File): Promise<Picture> {
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
     const image = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(blob => blob ? resolve(blob) : reject(), 'image/jpeg', 0.9))
-    return { image: await image.arrayBuffer(), fit: canvas.height >= canvas.width, position: 50 }
+    return { image: await image.arrayBuffer(), ratio: canvas.width / canvas.height, fit: canvas.height >= canvas.width, position: 50 }
   } catch { throw Error('Couldn’t open this picture. Try a JPEG or PNG saved on this device.') }
   finally { URL.revokeObjectURL(url); canvas.width = canvas.height = 0 }
 }

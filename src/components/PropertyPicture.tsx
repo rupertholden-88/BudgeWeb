@@ -13,11 +13,13 @@ function Artwork({ picture, label }: { picture: Picture; label: string }) {
     setUrl(src)
     return () => URL.revokeObjectURL(src)
   }, [picture.image])
-  return <div className="relative isolate overflow-hidden rounded-[18px] bg-fill aspect-[3/2]">
-    {url && picture.fit && <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center scale-125 blur-xl opacity-60" style={{ backgroundImage: 'url(' + url + ')' }} />}
-    {url && <img src={url} alt={label} className="relative w-full h-full" style={{
-      objectFit: picture.fit ? 'contain' : 'cover', objectPosition: picture.fit ? 'center' : picture.position + '% ' + picture.position + '%',
-    }} />}
+  return <div className={`relative grid place-items-center overflow-hidden rounded-[18px] aspect-[3/2] ${picture.fit ? 'p-2.5 bg-[#f5eddd] shadow-[inset_0_0_0_1px_#54391312]' : 'bg-fill'}`}>
+    {url && <img src={url} alt={label}
+      className={picture.fit ? 'absolute object-contain shadow-[0_2px_8px_#47351e26,0_0_0_1px_#47351e12]' : 'absolute inset-0 w-full h-full object-cover'}
+      style={picture.fit ? {
+        aspectRatio: picture.ratio, maxWidth: 'calc(100% - 20px)', maxHeight: 'calc(100% - 20px)',
+        ...(picture.ratio >= 1.5 ? { width: '100%' } : { height: '100%' }),
+      } : { objectPosition: picture.position + '% ' + picture.position + '%' }} />}
   </div>
 }
 
@@ -76,11 +78,12 @@ export default function PropertyPicture({ uid, id, label }: { uid: string; id: s
       <p className="text-label text-muted mb-4">Choose a photo or watercolour for this property’s mortgages. It stays in this browser, outside sync and backups. Signing out or clearing site data removes it.</p>
       {draft && <>
         <Artwork picture={draft} label={label} />
-        <div className="seg grid-cols-2 my-3" role="group" aria-label="Picture framing">
+        <div className="seg grid-cols-2 my-3 [&>button]:min-h-[44px]" role="group" aria-label="Picture framing">
           <button aria-pressed={draft.fit} onClick={() => setDraft({ ...draft, fit: true })}>Full picture</button>
           <button aria-pressed={!draft.fit} onClick={() => setDraft({ ...draft, fit: false })}>Fill frame</button>
         </div>
-        {!draft.fit && <label className="block text-label">Adjust position
+        {!draft.fit && Math.abs(draft.ratio - 1.5) > 0.01 && <label className="block text-label">
+          {draft.ratio < 1.5 ? 'Move crop up or down' : 'Move crop left or right'}
           <input type="range" className="block w-full h-11 accent-ink" value={draft.position} onChange={e => setDraft({ ...draft, position: Number(e.target.value) })} />
         </label>}
       </>}
