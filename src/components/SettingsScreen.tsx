@@ -5,14 +5,15 @@ import BudgeGuide from './BudgeGuide'
 import { Check, KeyRound, Plus } from 'lucide-react'
 import { useApiKey } from '@/hooks/useApiKey'
 import { NumberInput, MonthInput, inputClass } from './ui'
-import { ageInYears, ageInMonths, paydayFor } from '@/lib/models'
+import { ageInYears, ageInMonths, paydayFor, plural } from '@/lib/models'
 
 type BudgetHook = ReturnType<typeof import('@/hooks/useBudget').useBudget>
 
-function NameRow({ label, value, onSave, colorClass }: { label: string; value: string; onSave: (v: string) => void; colorClass: string }) {
+function NameRow({ label, value, onSave, colorClass, fallback }: { label: string; value: string; onSave: (v: string) => void; colorClass: string; fallback?: string }) {
+  const shown = value.trim() || fallback || ''
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
-  const commit = () => { if (draft.trim()) { onSave(draft.trim()); setEditing(false) } }
+  const commit = () => { if (draft.trim()) { onSave(draft.trim()); setEditing(false) } else { setDraft(value); setEditing(false) } }
   return (
     <div className="flex items-center gap-2 py-1.5 border-b border-border">
       <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${colorClass}`} />
@@ -36,10 +37,10 @@ function NameRow({ label, value, onSave, colorClass }: { label: string; value: s
         <button
           type="button"
           onClick={() => { setDraft(value); setEditing(true) }}
-          aria-label={`${label}: ${value}. Tap to rename`}
-          className="flex-1 min-h-[44px] text-left text-[16px] font-semibold cursor-text"
+          aria-label={`${label}: ${shown}. Tap to rename`}
+          className={`flex-1 min-h-[44px] text-left text-[16px] font-semibold cursor-text ${value.trim() ? '' : 'text-muted'}`}
         >
-          {value}
+          {shown}
         </button>
       )}
     </div>
@@ -180,7 +181,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         <div className="text-label font-semibold uppercase tracking-label text-muted py-2.5 pb-1">Person Names</div>
         <NameRow label="Person 1" value={data.nameNiamh} colorClass="bg-niamh" onSave={v => updateOwnerName('NIAMH', v)} />
         <NameRow label="Person 2" value={data.nameRupert} colorClass="bg-rupert" onSave={v => updateOwnerName('RUPERT', v)} />
-        <NameRow label="Joint"    value={data.nameJoint}  colorClass="bg-joint"  onSave={v => updateOwnerName('JOINT', v)} />
+        <NameRow label="Joint"    value={data.nameJoint}  colorClass="bg-joint"  fallback="Joint account" onSave={v => updateOwnerName('JOINT', v)} />
         <p className="text-xs text-muted my-2">
           These names appear throughout Budge. Sign in to sync them across devices.
         </p>
@@ -195,7 +196,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         ]).map(p => (
           <div key={p.owner} className="flex items-center gap-2 py-2.5 border-b border-border">
             <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${p.colour}`} />
-            <span className="text-[15px] w-[96px] shrink-0 truncate">{p.label}</span>
+            <span className="text-body w-[96px] shrink-0 truncate">{p.label}</span>
             <div className="flex-1 min-w-0">
               <MonthInput value={p.value} onChange={v => updateBirthMonth(p.owner, v)} ariaLabel={`${p.label} born`} />
             </div>
@@ -209,7 +210,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         ]).map(p => (
           <div key={`gross-${p.owner}`} className="flex items-center gap-2 py-2.5 border-b border-border">
             <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${p.colour}`} />
-            <span className="text-[15px] flex-1 min-w-0 truncate">{p.label}&apos;s gross salary</span>
+            <span className="text-body flex-1 min-w-0 truncate">{p.label}&apos;s gross salary</span>
             <label className="flex items-center gap-1.5 shrink-0 w-[140px] border border-line-2 rounded-xl bg-panel px-3 min-h-[44px] focus-within:border-ink">
               <span className="text-[16px] text-muted" aria-hidden="true">£</span>
               <NumberInput value={p.value} placeholder="per year" onChange={v => updateGrossIncome(p.owner, v)} ariaLabel={`${p.label} gross annual salary`} className="flex-1 min-w-0 text-[16px] bg-transparent border-0 outline-none text-right num focus-visible:!outline-none" />
@@ -223,7 +224,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         ]).map(p => (
           <div key={`payday-${p.owner}`} className="flex items-center gap-2 py-2.5 border-b border-border">
             <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${p.colour}`} />
-            <span className="text-[15px] flex-1 min-w-0 truncate">{p.label}&apos;s payday</span>
+            <span className="text-body flex-1 min-w-0 truncate">{p.label}&apos;s payday</span>
             <NumberInput
               value={paydayFor(data, p.owner)}
               placeholder="Day, e.g. 25"
@@ -263,7 +264,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
 
         <button
           onClick={addDependant}
-          className="flex items-center gap-1.5 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-[15px] min-h-[44px] px-0"
+          className="flex items-center gap-1.5 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-body min-h-[44px] px-0"
         >
           <Plus size={16} /> Add a child
         </button>
@@ -279,7 +280,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
       <div className="card py-1 px-4 mb-3">
         <div className="text-label font-semibold uppercase tracking-label text-muted py-2.5 pb-1">Appearance</div>
         <div className="flex justify-between items-center py-2.5 min-h-[56px]">
-          <span className="text-[15px]">Dark mode</span>
+          <span className="text-body">Dark mode</span>
           <button
             onClick={toggleDarkMode}
             role="switch"
@@ -294,7 +295,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
           </button>
         </div>
         <div className="py-2.5 border-t border-border">
-          <span className="text-[15px]">Colours</span>
+          <span className="text-body">Colours</span>
           <div className="grid grid-cols-4 gap-2 mt-2" role="radiogroup" aria-label="Colours">
             {PALETTES.map(p => (
               <button
@@ -321,12 +322,12 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
         <p className="life-note">Downloads contain private financial details. Keep the file secure. You can preview an upload before changing your budget.</p>
         <button
           onClick={handleExport}
-          className="w-full mt-2 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] px-4 cursor-pointer text-[15px] font-semibold"
+          className="w-full mt-2 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] px-4 cursor-pointer text-body font-semibold"
         >
           Download backup (.json)
         </button>
         <div className="mt-2.5">
-          <label className="flex items-center justify-center w-full bg-transparent text-ink border border-line-2 rounded-xl min-h-[48px] px-4 cursor-pointer text-[15px] font-semibold">
+          <label className="flex items-center justify-center w-full bg-transparent text-ink border border-line-2 rounded-xl min-h-[48px] px-4 cursor-pointer text-body font-semibold">
             Upload backup (.json)
             <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
           </label>
@@ -342,7 +343,7 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
           <button
             onClick={() => showPreview(importText)}
             disabled={!importText.trim()}
-            className={`w-full mt-2 border-0 rounded-xl min-h-[48px] px-4 text-[15px] font-semibold text-on-ink ${importText.trim() ? 'bg-ink cursor-pointer' : 'bg-fill-2 text-muted cursor-default'}`}
+            className={`w-full mt-2 border-0 rounded-xl min-h-[48px] px-4 text-body font-semibold text-on-ink ${importText.trim() ? 'bg-ink cursor-pointer' : 'bg-fill-2 text-muted cursor-default'}`}
           >
             Preview backup
           </button>
@@ -387,20 +388,20 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
               <div className="flex gap-1.5">
                 <button
                   onClick={() => { setKeyDraft(''); setEditingKey(true) }}
-                  className="text-[15px] bg-transparent border border-line-2 rounded-xl px-3.5 min-h-[44px] cursor-pointer"
+                  className="text-body bg-transparent border border-line-2 rounded-xl px-3.5 min-h-[44px] cursor-pointer"
                 >
                   Replace
                 </button>
                 <button
                   onClick={handleRemoveKey}
-                  className="text-[15px] bg-transparent text-negative border border-negative rounded-xl px-3.5 min-h-[44px] cursor-pointer"
+                  className="text-body bg-transparent text-negative border border-negative rounded-xl px-3.5 min-h-[44px] cursor-pointer"
                 >
                   Remove
                 </button>
               </div>
             </div>
             <p className="text-label text-muted mt-2 mb-0 leading-relaxed">
-              {keyLength} characters. Used only for the financial health check on Insights, and only for your own account.
+              {plural(keyLength ?? 0, 'character')}. Used only for the financial health check on Insights, and only for your own account.
               {keyLength != null && keyLength < 90 && (
                 <span className="text-negative"> An Anthropic key is normally ~108 characters, so this one looks truncated — try copying it again.</span>
               )}
@@ -420,20 +421,20 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              className={`${inputClass} w-full font-mono text-[15px]`}
+              className={`${inputClass} w-full font-mono text-body`}
             />
             <div className="flex gap-1.5 mt-2">
               <button
                 onClick={handleSaveKey}
                 disabled={!keyDraft.trim() || savingKey}
-                className={`flex-1 border-0 rounded-xl min-h-[48px] text-[15px] font-semibold text-on-ink ${keyDraft.trim() && !savingKey ? 'bg-ink cursor-pointer' : 'bg-fill-2 text-muted cursor-default'}`}
+                className={`flex-1 border-0 rounded-xl min-h-[48px] text-body font-semibold text-on-ink ${keyDraft.trim() && !savingKey ? 'bg-ink cursor-pointer' : 'bg-fill-2 text-muted cursor-default'}`}
               >
                 {savingKey ? 'Saving…' : 'Save key'}
               </button>
               {hasKey && (
                 <button
                   onClick={() => setEditingKey(false)}
-                  className="px-4 bg-transparent border border-line-2 rounded-xl min-h-[48px] text-[15px] cursor-pointer"
+                  className="px-4 bg-transparent border border-line-2 rounded-xl min-h-[48px] text-body cursor-pointer"
                 >
                   Cancel
                 </button>

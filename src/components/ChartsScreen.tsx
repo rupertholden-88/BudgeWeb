@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { commitments } from '@/lib/financialLife'
 import { Sheet } from './BudgetScreen'
 import { localDate } from '@/lib/mortgage'
-import { transferLabels, transferMoney, jointTransfers, itemAmountForMonth, fmt, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
+import { transferLabels, transferMoney, jointTransfers, itemAmountForMonth, fmt, displayedNet, plural, Owner, Debt, upcomingRenewals, householdCostSplit, monthlyInterest, energySwitchReminders, debtPayoff, isMortgage } from '@/lib/models'
 import { buildFinancialSummary, hashSummary } from '@/lib/financialSummary'
 import { householdPayslipTimeline } from '@/lib/payslipHistory'
 import { useApiKey } from '@/hooks/useApiKey'
@@ -128,7 +128,7 @@ function ScoreGauge({ score }: { score: number }) {
         >
           {value}
         </text>
-        <text x={cx} y={62} textAnchor="middle" fill="var(--muted)" style={{ fontSize: 9 }}>
+        <text x={cx} y={62} textAnchor="middle" fill="var(--muted)" style={{ fontSize: 12 }}>
           out of 100
         </text>
       </svg>
@@ -371,7 +371,7 @@ function FinancialHealthCard({ data, totals, user, recordFinancialHealthRun }: {
           <p className="text-caption text-muted mt-2 mb-0 text-center leading-relaxed">
             General guidance from typical UK household benchmarks — not regulated financial advice.
             {usage && usage.totalRuns > 0 && (
-              <> Spent {fmtGbp(usage.totalCostUsd)} on {usage.totalRuns} {usage.totalRuns === 1 ? 'check' : 'checks'} so far.</>
+              <> Spent {fmtGbp(usage.totalCostUsd)} on {plural(usage.totalRuns, 'check')} so far.</>
             )}
           </p>
         </>
@@ -450,7 +450,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
     const monthly = (d: Debt) => d.isZeroPercent ? 0 : (d.currentBalance * d.interestRate) / 100 / 12
     const paid = data.debts.filter(d => !isMortgage(d)).reduce((a, d) => a + monthly(d), 0)
     const mortgagePaid = data.debts.filter(isMortgage).reduce((a, d) => a + monthly(d), 0)
-    return { earned, paid, mortgagePaid, net: earned - paid }
+    return { earned, paid, mortgagePaid, net: displayedNet(earned, paid) }
   }, [data.savingsHistory, data.debts, today])
 
   // ── Fair share ────────────────────────────────────────────────────────────
@@ -547,7 +547,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
         {safety}
         <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
         <YearAhead months={calendar} />
-        <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings analysis.</p>
+        <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings insights.</p>
       </div>
     )
   }
@@ -594,11 +594,11 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
           ? `${r.propertyLabel}: fixed ${fuelText} deal ended`
           : r.status === 'open'
             ? `${r.propertyLabel}: switch ${fuelText} with no exit fee`
-            : `${r.propertyLabel}: exit fees end in ${r.daysToFree} ${r.daysToFree === 1 ? 'day' : 'days'}`
+            : `${r.propertyLabel}: exit fees end in ${plural(r.daysToFree, 'day')}`
         const body = r.status === 'ended'
           ? `It ended ${day(r.fixedUntil)}, so you're probably on the supplier's standard variable rate now — usually the priciest option. Worth finding a new deal.`
           : r.status === 'open'
-            ? `Your fixed deal ends ${day(r.fixedUntil)} (in ${r.daysToEnd} ${r.daysToEnd === 1 ? 'day' : 'days'}). You can leave now without paying exit fees — compare deals before it rolls onto a variable rate.`
+            ? `Your fixed deal ends ${day(r.fixedUntil)} (in ${plural(r.daysToEnd, 'day')}). You can leave now without paying exit fees — compare deals before it rolls onto a variable rate.`
             : `From ${day(r.freeFrom)} you can switch ${fuelText} without paying exit fees; the fixed deal ends ${day(r.fixedUntil)}.`
         return (
           <div key={`${r.propertyId}:${r.status}`} className={`card p-4 mb-3 border-l-[3px] ${r.status === 'upcoming' ? 'border-l-expense-text' : 'border-l-negative'}`}>
@@ -667,7 +667,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
       {onOpenRenewals && (renewals.length > 0 || insurancePolicies(data).length > 0) && (
         <button onClick={onOpenRenewals} className="card w-full p-4 mb-3 flex items-center gap-3 text-left cursor-pointer">
           <CalendarClock size={18} className="text-muted shrink-0" aria-hidden="true" />
-          <span className="flex-1 min-w-0 text-[15px] text-ink">
+          <span className="flex-1 min-w-0 text-body text-ink">
             {dueSoon.length > 0 ? `${dueSoon.length} renewing in the next 60 days` : 'Renewals and insurance'}
             <span className="block text-label text-muted">Now on the Renewals tab</span>
           </span>
@@ -854,7 +854,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
                   <stop offset="95%" stopColor="var(--positive)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" padding={{ left: 14, right: 14 }} />
+              <XAxis dataKey="month" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} interval="preserveStartEnd" padding={{ left: 14, right: 14 }} />
               <YAxis hide />
               <Tooltip content={<ChartTooltip />} />
               {bothHavePayslips ? (
@@ -888,7 +888,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
                   <stop offset="95%" stopColor="var(--expense-text)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" padding={{ left: 14, right: 14 }} />
+              <XAxis dataKey="month" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} interval="preserveStartEnd" padding={{ left: 14, right: 14 }} />
               <YAxis hide />
               <Tooltip content={<ChartTooltip />} />
               <Area type="monotone" dataKey="Income" name="Income"

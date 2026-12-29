@@ -37,7 +37,7 @@ export default function MortgageMarketRates({ ltv, unavailable, renewal, onUse }
 
   const rates = table && ltv != null ? ratesForLtv(table.rates, ltv) : []
   return <section className="panel p-4 mb-5" aria-label="Market mortgage rates">
-    <h2 className="text-[17px] font-semibold m-0">Market remortgage rates</h2>
+    <h2 className="text-lead font-semibold m-0">Market remortgage rates</h2>
     {unavailable ? <p className="text-label text-muted mb-0">{unavailable}</p> : <>
       <p className="text-label mt-2 mb-1">{renewal ? 'Projected' : 'Recorded'} loan-to-value <strong className="num">{ltv?.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%</strong></p>
       {renewal && <p className="text-caption text-muted mt-0">Uses the projected balance for this loan and today’s recorded value and balances for any other mortgage parts.</p>}

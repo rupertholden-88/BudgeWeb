@@ -5,6 +5,7 @@ import type { LocalModel } from '@/lib/localPayslip'
 import { fieldKeys, payFields, validMonth, type Payslip } from '@/lib/payslip'
 import { periodTaxablePay } from '@/lib/payslipHistory'
 import { readPayslipImport } from '@/lib/readPayslipImport'
+import { plural } from '@/lib/models'
 
 type Row = { file: File; slip: Payslip; included: boolean; text: string; error?: string; index: number }
 const button = 'min-h-[44px] rounded-xl bg-fill px-3.5 font-semibold cursor-pointer disabled:opacity-50'
@@ -117,7 +118,7 @@ export default function PayslipBatch({ files, model, history, income, currentAmo
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 className="font-semibold m-0">Review {rows.length} {rows.length === 1 ? 'payslip PDF' : 'payslip PDFs'}</h3>
+      <h3 className="font-semibold m-0">Review {plural(rows.length, 'payslip PDF')}</h3>
       <span className="text-caption text-muted num">
         {selected.length} ready{savedSkippedCount > 0 ? ` · ${savedSkippedCount} already saved` : ''}{needsAttentionRows.length > 0 ? ` · ${needsAttentionRows.length} need review` : ''}
       </span>
@@ -137,7 +138,7 @@ export default function PayslipBatch({ files, model, history, income, currentAmo
           className="min-h-[38px] px-3 rounded-xl bg-fill text-caption font-semibold cursor-pointer"
           onClick={() => setRows(cur => cur.map(r => !r.error && alreadySaved.has(r.slip.month) ? { ...r, included: true } : r))}
         >
-          Include {savedSkippedCount} already-saved {savedSkippedCount === 1 ? 'month' : 'months'}
+          Include {plural(savedSkippedCount, 'already-saved month')}
         </button>
       )}
     </div>
@@ -195,11 +196,11 @@ export default function PayslipBatch({ files, model, history, income, currentAmo
     <div className="sticky bottom-0 bg-bg border-t border-line py-2.5 flex flex-wrap items-center gap-2">
       <button type="button" className="min-h-[44px] rounded-xl bg-ink text-on-ink px-4 font-semibold cursor-pointer disabled:opacity-50"
         disabled={!selected.length || retrying != null} onClick={() => onSave(selected.map(row => row.slip), Boolean(isNewestOverall && applyLatest))}>
-        Save {selected.length} {selected.length === 1 ? 'payslip' : 'payslips'}
+        Save {plural(selected.length, 'payslip')}
         {replacingCount > 0 ? ` (${replacingCount} updated)` : ''}
       </button>
       <button type="button" className={button} onClick={onCancel}>Back to files</button>
-      {selected.length < rows.length && <p className="w-full text-caption text-muted m-0">{rows.length - selected.length} {rows.length - selected.length === 1 ? 'file' : 'files'} left out of this import.</p>}
+      {selected.length < rows.length && <p className="w-full text-caption text-muted m-0">{plural(rows.length - selected.length, 'file')} left out of this import.</p>}
     </div>
   </div>
 }

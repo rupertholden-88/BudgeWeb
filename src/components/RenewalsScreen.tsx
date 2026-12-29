@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Shield, ShieldAlert, Zap, Repeat, TrendingUp, Upload, Home, ChevronRight, Plus, Check, Circle, CheckCircle2 } from 'lucide-react'
 import { ItemIcon, IconChooser } from '@/lib/itemIcons'
-import { Owner, fmtBudget as fmt, upcomingRenewals, isInsuranceItem } from '@/lib/models'
+import { Owner, fmtBudget as fmt, upcomingRenewals, isInsuranceItem, plural } from '@/lib/models'
 import { insurancePolicies, insuranceGaps } from '@/lib/insurance'
 import { subscriptions, subscriptionKind, type Subscription } from '@/lib/subscriptions'
 import { OwnerDot, Sheet, ItemSheet, MoveSheet, type MoveTo } from './BudgetScreen'
@@ -17,7 +17,7 @@ const FILTERS: Filter[] = ['overview', 'insurance', 'contracts', 'subscriptions'
 type RenewalEvent = ReturnType<typeof upcomingRenewals>[number] & { mortgageId?: string; mortgageStage?: string }
 
 const day = (d: string, year = true) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
-const daysText = (days: number) => days < 0 ? 'Date passed' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days`
+const daysText = (days: number) => days < 0 ? 'Date passed' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : plural(days, 'day')
 
 /**
  * Everything the household is signed up to: insurance, energy deals,
@@ -137,7 +137,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
       {billCategory && billItem && <ItemSheet cat={billCategory} item={billItem} properties={data.properties ?? []} budget={budget} ownerName={ownerName} focus="date" onClose={() => setBillToEdit(null)} onMoved={catKey => setBillToEdit(value => value ? { ...value, catKey } : value)} onOpenInsurance={onOpenInsurance} onToast={onToast} />}
       <div className="px-5 pt-2 shrink-0">
       <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] m-0">Renewals</h1>
-      <p className="text-[15px] text-muted mt-0.5 mb-4">Deal endings, policy renewals and subscriptions, in one place.</p>
+      <p className="text-body text-muted mt-0.5 mb-4">Deal endings, policy renewals and subscriptions, in one place.</p>
 
       <SubTabs id="renewals" label="Renewal categories" tabs={[
         { value: 'overview', label: 'Overview' }, { value: 'insurance', label: 'Insurance' },
@@ -161,7 +161,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
           { k: 'Next 60 days', v: dueSoon === 0 ? 'None' : String(dueSoon), bad: dueSoon > 0 },
         ].map(t => (
           <div key={t.k} className="card px-3 py-2.5 min-w-0">
-            <div className="text-caption text-muted truncate">{t.k}</div>
+            <div className="text-caption text-muted leading-tight">{t.k}</div>
             <div className={`text-[19px] font-semibold tabular-nums mt-0.5 truncate ${t.bad ? 'text-negative' : 'text-ink'}`}>{t.v}</div>
           </div>
         ))}
@@ -174,7 +174,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
             <>
               <h2 className="text-[20px] font-semibold tracking-[-0.01em] mt-6 mb-2.5">{filter === 'mortgages' ? 'Mortgage deal dates' : 'Dated renewals & deal endings'}</h2>
               {shown.length === 0 ? (
-                <p className="text-[15px] text-muted m-0">
+                <p className="text-body text-muted m-0">
                   {filter === 'mortgages' ? 'No mortgage deal end dates recorded. Add deal details on Wealth.' : filter === 'contracts' ? 'No contract end dates recorded. Add a contract end date on Budget, or a fixed energy deal on Wealth.' : 'Nothing with a renewal date yet. Add one to any bill on Budget.'}
                 </p>
               ) : (
@@ -191,7 +191,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
                             <div className="text-label text-muted mt-0.5">{[r.provider, r.category, day(r.date)].filter(Boolean).join(' · ')}</div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className={`text-[15px] font-semibold tabular-nums ${r.days < 0 || r.days <= 30 ? 'text-negative' : 'text-ink'}`}>{daysText(r.days)}</div>
+                            <div className={`text-body font-semibold tabular-nums ${r.days < 0 || r.days <= 30 ? 'text-negative' : 'text-ink'}`}>{daysText(r.days)}</div>
                             {r.amount > 0 && <div className="text-label text-muted tabular-nums">{fmt(r.amount)}/mo</div>}
                           </div>
                         </div>
@@ -225,21 +225,21 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
               <Home size={20} className="text-ink-2 shrink-0" />
               <span className="flex-1 min-w-0"><span className="block text-[16px] font-semibold">{debt.label}</span><span className="block text-label text-muted">{ownerName(debt.owner)} · {reviews.find(r => r.debt.id === debt.id) ? `Deal ends ${day(reviews.find(r => r.debt.id === debt.id)!.date)}` : 'Add your deal end date'}</span></span>
               <ChevronRight size={18} className="text-faint shrink-0" />
-            </button>)}{!data.debts.some(d => d.type === 'MORTGAGE') && <p className="text-[15px] text-muted px-4 py-3 m-0">No mortgages recorded. Add one under Wealth → Borrowing.</p>}</div>
+            </button>)}{!data.debts.some(d => d.type === 'MORTGAGE') && <p className="text-body text-muted px-4 py-3 m-0">No mortgages recorded. Add one under Wealth → Borrowing.</p>}</div>
           </div>}
 
           {(filter === 'overview' || filter === 'insurance') && (
             <>
               <h2 className="flex items-baseline justify-between text-[20px] font-semibold tracking-[-0.01em] mt-7 mb-2.5">
                 Insurance
-                <button onClick={() => onOpenInsurance()} className="text-[15px] font-semibold text-ink-2 underline underline-offset-[3px] min-h-[44px] -my-3 cursor-pointer">Open</button>
+                <button onClick={() => onOpenInsurance()} className="text-body font-semibold text-ink-2 underline underline-offset-[3px] min-h-[44px] -my-3 cursor-pointer">Open</button>
               </h2>
               <div className="card overflow-hidden">
                 <button onClick={() => onOpenInsurance()} className="w-full text-left flex items-start gap-3 px-4 py-3.5 cursor-pointer">
                   <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-rupert-light text-rupert-text"><Shield size={19} aria-hidden="true" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[16px] font-semibold text-ink">
-                      {policies.length > 0 ? `${policies.length} ${policies.length === 1 ? 'policy' : 'policies'} · ${fmt(yearly)} a year` : 'No policies recorded yet'}
+                      {policies.length > 0 ? `${plural(policies.length, 'policy', 'policies')} · ${fmt(yearly)} a year` : 'No policies recorded yet'}
                     </span>
                     <span className="flex flex-wrap gap-1.5 mt-1.5">
                       {missing.slice(0, 2).map(g => <span key={g.id} className="pill pill-bad whitespace-normal"><ShieldAlert size={12} aria-hidden="true" /> {g.title}</span>)}
@@ -249,7 +249,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
                   </span>
                   <ChevronRight size={18} className="text-faint shrink-0 mt-2.5" aria-hidden="true" />
                 </button>
-                <button onClick={onUploadInsurance} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] border-t border-line text-[15px] font-semibold text-ink cursor-pointer">
+                <button onClick={onUploadInsurance} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] border-t border-line text-body font-semibold text-ink cursor-pointer">
                   <Upload size={18} aria-hidden="true" /> Add from documents
                   <ChevronRight size={18} className="text-faint ml-auto" aria-hidden="true" />
                 </button>
@@ -264,7 +264,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
               <h2 className="flex items-baseline justify-between text-[20px] font-semibold tracking-[-0.01em] mt-7 mb-2.5">
                 {filter === 'contracts' ? 'Contracts' : filter === 'subscriptions' ? 'Subscriptions' : 'Subscriptions & contracts'}
                 {listedSubs.length > 1 && (
-                  <button onClick={() => selecting ? stopSelecting() : setSelecting(true)} className="text-[15px] font-semibold text-ink-2 underline underline-offset-[3px] min-h-[44px] -my-3 cursor-pointer">
+                  <button onClick={() => selecting ? stopSelecting() : setSelecting(true)} className="text-body font-semibold text-ink-2 underline underline-offset-[3px] min-h-[44px] -my-3 cursor-pointer">
                     {selecting ? 'Cancel' : 'Select'}
                   </button>
                 )}
@@ -291,7 +291,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
               )}
               <div className="card overflow-hidden">
                 {subsShown.length === 0 && (
-                  <p className="text-[15px] text-muted m-0 px-4 py-3.5">
+                  <p className="text-body text-muted m-0 px-4 py-3.5">
                     {listedSubs.length === 0 ? `None found in your bills yet. Mark a bill as a ${filter === 'contracts' ? 'contract' : 'subscription'} below.` : `Nothing for ${ownerName(person!)}.`}
                   </p>
                 )}
@@ -317,7 +317,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="text-[15px] font-semibold tabular-nums">{fmt(s.amount)}</div>
+                          <div className="text-body font-semibold tabular-nums">{fmt(s.amount)}</div>
                           <div className="text-label text-muted">a month</div>
                         </div>
                       </div>
@@ -326,7 +326,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
                   )
                 })}
                 {!selecting && (
-                  <button onClick={() => setMarking(true)} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] border-t border-line text-[15px] font-semibold text-ink cursor-pointer">
+                  <button onClick={() => setMarking(true)} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] border-t border-line text-body font-semibold text-ink cursor-pointer">
                     <Plus size={18} aria-hidden="true" /> Mark a bill as a {filter === 'contracts' ? 'contract' : 'subscription'}
                     <ChevronRight size={18} className="text-faint ml-auto" aria-hidden="true" />
                   </button>
@@ -342,19 +342,19 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
 
       {selecting && (
         <div className="sticky bottom-0 -mx-5 mt-4 px-5 pt-3 pb-3 bg-bg border-t border-line flex items-center gap-3" role="region" aria-label="Selection">
-          <span className="flex-1 min-w-0 text-[15px] text-ink" aria-live="polite">
+          <span className="flex-1 min-w-0 text-body text-ink" aria-live="polite">
             {picked.length === 0 ? 'Select subscriptions' : `${picked.length} selected · ${fmt(picked.reduce((a, x) => a + x.amount, 0))} a month`}
           </span>
-          <button onClick={() => setSelected(new Set(picked.length === subsShown.length ? [] : subsShown.map(x => x.id)))} className="shrink-0 min-h-[44px] px-2 text-[15px] font-semibold text-ink-2 underline underline-offset-2 cursor-pointer">
+          <button onClick={() => setSelected(new Set(picked.length === subsShown.length ? [] : subsShown.map(x => x.id)))} className="shrink-0 min-h-[44px] px-2 text-body font-semibold text-ink-2 underline underline-offset-2 cursor-pointer">
             {picked.length === subsShown.length ? 'None' : 'All'}
           </button>
-          <button onClick={() => setMovingSel(true)} disabled={picked.length === 0} className="shrink-0 min-h-[44px] px-4 rounded-xl bg-ink text-on-ink text-[15px] font-semibold cursor-pointer disabled:opacity-40">Move to…</button>
+          <button onClick={() => setMovingSel(true)} disabled={picked.length === 0} className="shrink-0 min-h-[44px] px-4 rounded-xl bg-ink text-on-ink text-body font-semibold cursor-pointer disabled:opacity-40">Move to…</button>
         </div>
       )}
 
       {movingSel && picked.length > 0 && (
         <MoveSheet
-          type="EXPENSE" title={`Move ${picked.length} ${picked.length === 1 ? 'subscription' : 'subscriptions'}`}
+          type="EXPENSE" title={`Move ${plural(picked.length, 'subscription')}`}
           current={picked.map(x => ({ catKey: x.catKey, owner: x.owner }))}
           budget={budget} ownerName={ownerName} onMove={moveSelected} onClose={() => setMovingSel(false)}
         />
@@ -362,7 +362,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
 
       {editing && (
         <Sheet title={editing.label} onClose={() => setEditing(null)}>
-          <p className="text-[15px] text-ink-2 mt-0 mb-3">{ownerName(editing.owner)} · {fmt(editing.amount)} a month. Change the price or renewal date on Budget.</p>
+          <p className="text-body text-ink-2 mt-0 mb-3">{ownerName(editing.owner)} · {fmt(editing.amount)} a month. Change the price or renewal date on Budget.</p>
           <div className="text-caption text-muted uppercase tracking-label mb-1">Icon</div>
           <div className="mb-4"><IconChooser key={editing.id} label={editing.label} value={editing.icon} onChange={k => updateItemIcon(editing.catKey, editing.id, k)} /></div>
           <div className="text-caption text-muted uppercase tracking-label mb-1">What it is</div>
@@ -392,7 +392,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
             const bills = data.categories.filter(c => c.type === 'EXPENSE').flatMap(c => c.items
               .filter(i => !isInsuranceItem(i.label) && !subscriptionKind(i.label, c.label, i.recurring))
               .map(i => ({ ...i, catKey: c.key, owner: c.owner, cat: c.label })))
-            if (bills.length === 0) return <p className="text-[15px] text-muted">Every bill is already listed.</p>
+            if (bills.length === 0) return <p className="text-body text-muted">Every bill is already listed.</p>
             return bills.map(b => (
               <button key={b.id} onClick={() => { updateItemRecurring(b.catKey, b.id, filter === 'contracts' ? 'contract' : 'subscription'); setMarking(false) }}
                 className="w-full flex items-center gap-3 text-left py-3 border-t border-line min-h-[52px] cursor-pointer">
@@ -401,7 +401,7 @@ export default function RenewalsScreen({ budget, onOpenInsurance, onOpenProperty
                   <span className="block text-[16px] text-ink truncate">{b.label}</span>
                   <span className="block text-label text-muted truncate">{b.cat}</span>
                 </span>
-                <span className="text-[15px] tabular-nums text-ink-2 shrink-0">{fmt(b.amount)}</span>
+                <span className="text-body tabular-nums text-ink-2 shrink-0">{fmt(b.amount)}</span>
               </button>
             ))
           })()}

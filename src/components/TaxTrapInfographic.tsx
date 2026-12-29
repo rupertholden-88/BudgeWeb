@@ -5,6 +5,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContai
 import { buildTaxTrapAnalysis, sacrificeStartTiming, shortMonth } from '@/lib/taxTrapPlan'
 import type { IncomePlan } from '@/lib/childcareIncome'
 import type { Payslip } from '@/lib/payslip'
+import { plural } from '@/lib/models'
 
 const gbp = (pence: number) =>
   (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
@@ -90,7 +91,7 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
             ].map(m => (
               <div key={m.val} className="absolute top-0 bottom-0" style={{ left: pct(m.val) }}>
                 <div className={`w-px h-5 -mt-0.5 ${m.strong ? 'bg-neg w-[2px]' : 'bg-line-2'}`} />
-                <span className={`absolute -top-5 -translate-x-1/2 text-[11px] num whitespace-nowrap ${m.strong ? 'font-semibold text-neg' : 'text-muted'}`}>
+                <span className={`absolute -top-5 -translate-x-1/2 text-caption num whitespace-nowrap ${m.strong ? 'font-semibold text-neg' : 'text-muted'}`}>
                   {m.label}
                 </span>
               </div>
@@ -133,7 +134,7 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
                   <stop offset="95%" stopColor={over100k ? 'var(--neg)' : 'var(--save)'} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} interval={1} />
+              <XAxis dataKey="label" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} interval={1} />
               <YAxis hide domain={[0, scaleMax]} />
               <Tooltip content={<TrajectoryTooltip />} />
               <ReferenceLine y={100_000} stroke="var(--neg)" strokeDasharray="4 4" strokeWidth={1.5} />
@@ -169,7 +170,7 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
                   <>
                     <div className="text-[20px] font-semibold num">{gbpExact(analysis.monthlySacrificePence)}<span className="text-label font-normal text-muted"> / payday</span></div>
                     <p className="text-caption text-muted m-0">
-                      Spread across your {analysis.remainingPays} remaining {analysis.remainingPays === 1 ? 'payday' : 'paydays'}
+                      Spread across your {plural(analysis.remainingPays, 'remaining payday')}
                       {analysis.nextPayMonth ? ` (starting ${shortMonth(analysis.nextPayMonth)})` : ''} — total {gbpExact(analysis.excessPence)} sacrificed before 5 April {taxYear + 1}.
                     </p>
                   </>
@@ -206,7 +207,7 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
                   <p className={`text-label m-0 ${timing.fitsBeforeApril ? 'text-ink' : 'text-warn font-medium'}`}>
                     {timing.fitsBeforeApril ? (
                       <>
-                        At <strong className="num">£{chosenMonthly.toLocaleString('en-GB')}/mo</strong>, you need <strong>{timing.monthsNeeded} {timing.monthsNeeded === 1 ? 'payday' : 'paydays'}</strong> — start no later than{' '}
+                        At <strong className="num">£{chosenMonthly.toLocaleString('en-GB')}/mo</strong>, you need <strong>{plural(timing.monthsNeeded, 'payday')}</strong> — start no later than{' '}
                         <strong>{timing.latestStartMonth ? shortMonth(timing.latestStartMonth) : 'next payday'}</strong> (arrange with payroll before its cutoff).
                       </>
                     ) : (

@@ -127,7 +127,7 @@ function AssetRow({ asset, owner, today, updateAsset, updateAssetFields, deleteA
                       if (!e.target.checked) updateAssetFields(owner, today, asset.id, { rateCap: undefined, rateAboveCap: undefined })
                     }}
                   />
-                  <span className="text-[15px] leading-snug">
+                  <span className="text-body leading-snug">
                     Rate only applies up to a limit
                     <span className="block text-caption text-muted mt-0.5">For regular savers and capped accounts, e.g. 5.25% on the first £5,000 then 1%.</span>
                   </span>
@@ -221,12 +221,12 @@ function OwnerPanel({ owner, name, budget, onOpenAdvisor, addAsset, updateAsset,
               {REGULAR_ASSET_TYPES.map(t => <option key={t} value={t}>{ASSET_LABELS[t]}</option>)}
             </select>
             <div className="flex gap-2">
-              <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px] font-semibold">Add</button>
-              <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px]">Cancel</button>
+              <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-body font-semibold">Add</button>
+              <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-body">Cancel</button>
             </div>
           </div>
         ) : (
-          <button onClick={() => setAdding(true)} className="flex items-center gap-2 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-[15px] min-h-[44px]">
+          <button onClick={() => setAdding(true)} className="flex items-center gap-2 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-body min-h-[44px]">
             <Plus size={16} /> Add asset
           </button>
         )}
@@ -271,12 +271,12 @@ function PensionOwnerPanel({ owner, name, budget, addAsset, updateAsset, updateA
               className={`${inputClass} w-full`}
             />
             <div className="flex gap-2">
-              <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px] font-semibold">Add</button>
-              <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px]">Cancel</button>
+              <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-body font-semibold">Add</button>
+              <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-body">Cancel</button>
             </div>
           </div>
         ) : (
-          <button onClick={() => setAdding(true)} className="flex items-center gap-2 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-[15px] min-h-[44px]">
+          <button onClick={() => setAdding(true)} className="flex items-center gap-2 mt-1 bg-transparent border-0 cursor-pointer text-ink-2 text-body min-h-[44px]">
             <Plus size={16} /> Add pension
           </button>
         )}

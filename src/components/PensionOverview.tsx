@@ -43,8 +43,8 @@ export default function PensionOverview({ points, pots, total, change }: { point
           return <div key={pot.key} className="rounded-2xl border border-line p-3">
             <button className="w-full text-left cursor-pointer min-h-[44px]" onClick={() => setSelected(pot.key)} aria-label={`View ${pot.label}, ${pot.ownerLabel}`}>
               <span className="flex items-start gap-2 justify-between">
-                <span className="text-[15px] font-medium min-w-0 break-words">{pot.label}</span>
-                <span className="flex items-center gap-1 shrink-0"><span className="num font-semibold text-[15px]">{typeof balance === 'number' ? fmt(balance) : '—'}</span><ChevronRight size={16} className="text-muted" /></span>
+                <span className="text-body font-medium min-w-0 break-words">{pot.label}</span>
+                <span className="flex items-center gap-1 shrink-0"><span className="num font-semibold text-body">{typeof balance === 'number' ? fmt(balance) : '—'}</span><ChevronRight size={16} className="text-muted" /></span>
               </span>
               <BalanceChange value={difference(pot)} />
             </button>

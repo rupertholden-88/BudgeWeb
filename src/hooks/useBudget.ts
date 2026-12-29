@@ -717,7 +717,7 @@ export function useBudget() {
   }, [data.categories, data.debts, data.oneOffs, data.jointSplit, authLoading, cloudLoading, localLoading]) // eslint-disable-line
 
   // Carry last month's balances into a new month as soon as the app has loaded,
-  // not only when Assets is opened — otherwise on the 1st, Analysis, net worth
+  // not only when Assets is opened — otherwise on the 1st, Insights, net worth
   // and the health check all read the new month as zero savings. Waits for the
   // cloud copy so it never stamps a stale local copy as newer. Once per month
   // per session, so "These are last month's figures" can still clear the month.

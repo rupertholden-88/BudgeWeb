@@ -5,7 +5,7 @@ import { moneyFlow } from '@/lib/infographics'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  isEssentialBill, JointSplit, jointTransfers, transferLabels, transferMoney, itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, daysUntil, isInsuranceItem,
+  isEssentialBill, JointSplit, jointTransfers, transferLabels, transferMoney, itemAmountForMonth, paymentScheduleLabel, PAYMENT_MONTHS, Category, LineItem, TabFilter, Owner, EntryType, Debt, Property, fmtBudget as fmt, fmt as fmtWhole, displayedShares, plural, daysUntil, isInsuranceItem,
   debtPayoff, isMortgage, propertySummaries, nextPayday, energySwitchReminders, householdCostSplit,
   OneOff, monthKey, PayPeriod, BudgetData, paydayFor, periodFor, upcomingRenewals,
 } from '@/lib/models'
@@ -26,10 +26,11 @@ export function OwnerDot({ owner, label }: { owner: Owner; label?: string }) {
 }
 
 /** A money figure with a smaller, quieter £ — read out as one number. */
-export function Money({ value }: { value: number }) {
-  const text = fmt(Math.abs(value)).replace('£', '')
+export function Money({ value, nearest }: { value: number; nearest?: boolean }) {
+  const format = nearest ? fmtWhole : fmt
+  const text = format(Math.abs(value)).replace('£', '')
   return (
-    <span className="num" aria-label={`${value < 0 ? 'minus ' : ''}${fmt(Math.abs(value))}`}>
+    <span className="num" aria-label={`${value < 0 ? 'minus ' : ''}${format(Math.abs(value))}`}>
       <span aria-hidden="true">{value < 0 ? '−' : ''}<span className="cur">£</span>{text}</span>
     </span>
   )
@@ -60,8 +61,10 @@ interface Segment { label: string; value: number; color: string }
  */
 export interface TopUp { id: string; label: string; shares: string; done: boolean }
 
-function Hero({ label, value, suffix, negative, headNote, pair, segments, legendEnd, topUps, onTopUp, note, secondary }: {
+function Hero({ label, value, suffix, negative, nearest, headNote, pair, segments, legendEnd, topUps, onTopUp, note, secondary }: {
   label: string; value: number; suffix?: string; negative?: boolean
+  /** Leftover and other net figures use nearest-pound rounding, matching Home and Insights. */
+  nearest?: boolean
   /** One line straight under the headline figure, e.g. why it's higher than usual. */
   headNote?: React.ReactNode
   /** Joint one-offs due before payday: an extra transfer to make now. */
@@ -72,7 +75,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
   /** Right-hand legend entry with no bar colour, e.g. "Total £3,349". */
   legendEnd?: { label: string; value: React.ReactNode }
   note?: { owner?: Owner; text: React.ReactNode }
-  secondary?: { label: string; value: number; negative?: boolean; sub: React.ReactNode; delta?: number | null; caption?: React.ReactNode }
+  secondary?: { label: string; value: number; negative?: boolean; nearest?: boolean; sub: React.ReactNode; delta?: number | null; caption?: React.ReactNode }
 }) {
   const shown = segments.filter(s => s.value > 0)
   const delta = secondary?.delta
@@ -80,8 +83,8 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
     <section className="panel hero p-5 mt-3.5" aria-label={label}>
       <div className="text-label font-medium text-muted">{label}</div>
       <div className={`figure mt-2 flex items-baseline flex-wrap gap-x-2 text-[44px] leading-none font-bold tracking-[-0.02em] ${negative ? 'text-neg' : 'text-ink'}`}>
-        {pair ? transferMoney(value) : <Money value={value} />}
-        {suffix && <span className="text-[17px] font-medium tracking-normal text-muted">{suffix}</span>}
+        {pair ? fmtWhole(value) : <Money value={value} nearest={nearest} />}
+        {suffix && <span className="text-lead font-medium tracking-normal text-muted">{suffix}</span>}
       </div>
       {headNote && <div className="text-label text-muted mt-2">{headNote}</div>}
       {pair && (
@@ -89,7 +92,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
           {pair.map(p => (
             <div key={p.owner} className="min-w-0">
               <div className="flex items-center gap-1.5 text-label text-muted break-all"><OwnerDot owner={p.owner} label={p.label} />{p.label}</div>
-              <div className="figure break-words text-[clamp(18px,5vw,26px)] leading-8 font-semibold tracking-[-0.01em] mt-1">{transferMoney(p.value)}</div>
+              <div className="figure break-words text-[clamp(18px,5vw,26px)] leading-8 font-semibold tracking-[-0.01em] mt-1">{fmtWhole(p.value)}</div>
             </div>
           ))}
         </div>
@@ -109,14 +112,14 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
                     <div className={`flex items-center gap-1.5 text-caption text-muted truncate ${last ? 'justify-end' : ''}`}>
                       {e.color && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: e.color }} aria-hidden="true" />}{e.label}
                     </div>
-                    <div className="text-[15px] font-semibold text-ink mt-0.5">{e.value}</div>
+                    <div className="text-body font-semibold text-ink mt-0.5">{e.value}</div>
                   </div>
                 )
               })}
           </div>
         </>
       )}
-      <p className="text-caption text-muted mt-2 mb-0">{pair ? 'Transfers shown to the penny. Categories round up to whole pounds.' : 'Amounts rounded up to whole pounds.'}</p>
+      <p className="text-caption text-muted mt-2 mb-0">{pair ? 'Transfers and categories shown in whole pounds.' : nearest ? 'Amounts shown to the nearest pound.' : 'Amounts rounded up to whole pounds.'}</p>
       {topUps && topUps.length > 0 && <p className="text-caption text-muted mt-3 mb-0">Top-ups below are already included in this month’s total.</p>}
       {topUps && topUps.length > 0 && topUps.map(t => (
         <div key={t.id} className="flex items-center gap-3 mt-3.5 pt-3 border-t border-line">
@@ -144,7 +147,7 @@ function Hero({ label, value, suffix, negative, headNote, pair, segments, legend
         <div className="flex items-end justify-between gap-3 mt-4 pt-4 border-t border-line">
           <div className="min-w-0">
             <div className="text-label font-medium text-muted">{secondary.label}</div>
-            <div className={`figure text-[28px] leading-none font-semibold tracking-[-0.01em] mt-1.5 ${secondary.negative ? 'text-neg' : 'text-ink'}`}><Money value={secondary.value} /></div>
+            <div className={`figure text-[28px] leading-none font-semibold tracking-[-0.01em] mt-1.5 ${secondary.negative ? 'text-neg' : 'text-ink'}`}><Money value={secondary.value} nearest={secondary.nearest} /></div>
             <div className="text-caption text-muted mt-1.5">{secondary.sub}</div>
             {secondary.caption && <div className="text-caption text-muted">{secondary.caption}</div>}
           </div>
@@ -179,8 +182,8 @@ function LapsedBanner({ title, meta, onOpen, onRenewed, onUpdateDate }: {
         <ChevronRight size={18} className="text-ink-2 shrink-0" aria-hidden="true" />
       </button>
       <div className={`grid grid-cols-2 border-t ${divider}`}>
-        <button onClick={onRenewed} className="min-h-[48px] text-[15px] font-semibold text-ink cursor-pointer">Renewed</button>
-        <button onClick={onUpdateDate} className={`min-h-[48px] text-[15px] font-semibold text-ink cursor-pointer border-l ${divider}`}>Update date</button>
+        <button onClick={onRenewed} className="min-h-[48px] text-body font-semibold text-ink cursor-pointer">Renewed</button>
+        <button onClick={onUpdateDate} className={`min-h-[48px] text-body font-semibold text-ink cursor-pointer border-l ${divider}`}>Update date</button>
       </div>
     </section>
   )
@@ -246,7 +249,7 @@ export function SheetRow({ label, children, hint }: { label: string; children: R
   return (
     <div className="py-2.5 border-t border-line">
       <div className="flex items-center justify-between gap-3 min-h-[44px]">
-        <span className="text-[15px] text-ink">{label}</span>
+        <span className="text-body text-ink">{label}</span>
         <div className="w-[180px] shrink-0 flex justify-end">{children}</div>
       </div>
       {hint && <p className="text-caption text-muted mt-1 mb-0 leading-snug">{hint}</p>}
@@ -330,7 +333,7 @@ function MonthShareSheet({ data, onClose }: { data: BudgetData; onClose: () => v
     <p className="text-label text-muted mt-0 mb-3">Share a breakdown from across your Budget, including joint costs and household bills paid directly. Your current screen filters don’t limit the message.</p>
     <div className="flex items-center justify-between gap-3 py-3 border-y border-line mb-3">
       <div>
-        <div className="text-[15px] font-semibold">Include personal costs</div>
+        <div className="text-body font-semibold">Include personal costs</div>
         <div className="text-caption text-muted">Adds both people’s own bills, debts, savings and one-offs.</div>
       </div>
       <div className="shrink-0"><Toggle checked={includePersonal} label="Include personal costs" onChange={value => { setIncludePersonal(value); setCopyStatus('') }} /></div>
@@ -341,10 +344,10 @@ function MonthShareSheet({ data, onClose }: { data: BudgetData; onClose: () => v
       aria-describedby="month-share-help" />
     <p id="month-share-help" className="text-caption text-muted mt-2 mb-3">No income, account balances or sign-in links. You choose the chat and send the message in WhatsApp.</p>
     <a href={`https://wa.me/?text=${encodeURIComponent(message.text)}`} target="_blank" rel="noopener noreferrer"
-      className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl bg-ink text-on-ink text-[15px] font-semibold no-underline">
+      className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl bg-ink text-on-ink text-body font-semibold no-underline">
       <MessageCircle size={18} aria-hidden="true" /> Share to WhatsApp
     </a>
-    <button onClick={copy} className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl text-ink text-[15px] font-semibold cursor-pointer mt-1">
+    <button onClick={copy} className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl text-ink text-body font-semibold cursor-pointer mt-1">
       <Copy size={17} aria-hidden="true" /> Copy message
     </button>
     <p role="status" className="text-caption text-muted m-0">{copyStatus}</p>
@@ -408,7 +411,7 @@ export function MoveSheet({ type, title, current, budget, ownerName, onMove, onC
               <button key={g.key} onClick={() => setPick(g.key)} disabled={allIn(g.key)} aria-pressed={pick === g.key} className={`${row(pick === g.key)} disabled:cursor-default`}>
                 <span className="flex-1 min-w-0">
                   <span className="block text-[16px] text-ink truncate">{g.label}</span>
-                  <span className="block text-label text-muted">{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
+                  <span className="block text-label text-muted">{plural(g.items.length, 'item')}</span>
                 </span>
                 {allIn(g.key) ? <span className="pill shrink-0">Now</span> : pick === g.key ? <Check size={18} className="shrink-0" aria-hidden="true" /> : null}
               </button>
@@ -432,7 +435,7 @@ export function MoveSheet({ type, title, current, budget, ownerName, onMove, onC
       )}
       <div className="sticky bottom-0 bg-bg pt-3 mt-3 border-t border-line">
         {payerChange && (
-          <p role="status" className="flex items-start gap-2 text-[15px] text-warn bg-warn-tint rounded-xl px-3 py-2.5 mt-0 mb-2.5">
+          <p role="status" className="flex items-start gap-2 text-body text-warn bg-warn-tint rounded-xl px-3 py-2.5 mt-0 mb-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {payerChange}
           </p>
         )}
@@ -515,7 +518,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
       {isExpense && (
         <fieldset className="py-3 border-t border-line min-w-0">
           <legend className="sr-only">Safety net</legend>
-          <p className="text-[15px] font-medium mb-2 mt-0">Would you keep paying this if income stopped?</p>
+          <p className="text-body font-medium mb-2 mt-0">Would you keep paying this if income stopped?</p>
           <div className="seg grid-cols-2" role="group" aria-label="Safety net priority">
             {[true, false].map(essential => (
               <button key={String(essential)} type="button" aria-pressed={isEssentialBill(item) === essential}
@@ -532,7 +535,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
 
       {isExpense && (
         <div className="py-3 border-t border-line">
-          <label className="block text-[15px] text-ink mb-2" htmlFor="payment-frequency">Charged</label>
+          <label className="block text-body text-ink mb-2" htmlFor="payment-frequency">Charged</label>
           <select id="payment-frequency" className={`${inputClass} w-full`} value={item.paymentMonths ? 'selected' : 'monthly'}
             onChange={e => budget.updateItemPaymentSchedule(cat.key, item.id, { paymentMonths: e.target.value === 'monthly' ? undefined : [new Date().getMonth() + 1] })}>
             <option value="monthly">Every month</option>
@@ -565,10 +568,10 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
       <div className="py-2.5 border-t border-line">
         <div className="flex items-center justify-between gap-3 min-h-[44px]">
           <span className="min-w-0">
-            <span className="block text-[15px] text-ink">Group <span className="text-muted">(who pays)</span></span>
+            <span className="block text-body text-ink">Group <span className="text-muted">(who pays)</span></span>
             <span className="flex items-center gap-1.5 text-label text-muted mt-0.5"><OwnerDot owner={cat.owner} label={ownerName(cat.owner)} /><span className="truncate">{cat.label} · {ownerName(cat.owner)}</span></span>
           </span>
-          <button onClick={() => setMoving(true)} className="shrink-0 px-4 min-h-[44px] rounded-xl bg-fill text-[15px] font-semibold text-ink cursor-pointer">Move to…</button>
+          <button onClick={() => setMoving(true)} className="shrink-0 px-4 min-h-[44px] rounded-xl bg-fill text-body font-semibold text-ink cursor-pointer">Move to…</button>
         </div>
         {emptied && budget.data.categories.some(c => c.key === emptied.key && c.items.length === 0) && (
           <div className="flex items-center gap-3 mt-2 px-3 py-2 rounded-xl bg-fill">
@@ -580,7 +583,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
 
       {isExpense && !isInsurance && (
         <div className="py-2.5 border-t border-line">
-          <div className="text-[15px] text-ink mb-2">Type</div>
+          <div className="text-body text-ink mb-2">Type</div>
           <div className="seg" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="group" aria-label="Type">
             {([['bill', 'Bill'], ['subscription', 'Subscription'], ['contract', 'Contract']] as const).map(([v, l]) => (
               <button key={v} aria-pressed={(kind ?? 'bill') === v} onClick={() => updateItemRecurring(cat.key, item.id, v === 'bill' ? 'none' : v)}><span className="lbl">{l}</span></button>
@@ -639,10 +642,10 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
       {isInsurance && onOpenInsurance && (
         <button onClick={() => { onClose(); onOpenInsurance(item.id) }} className="w-full flex items-center justify-between gap-3 min-h-[52px] py-2.5 border-t border-line text-left cursor-pointer">
           <span>
-            <span className="block text-[15px] text-ink">{budget.data.policyDetails?.[item.id] ? 'Linked to a policy' : 'Policy details'}</span>
+            <span className="block text-body text-ink">{budget.data.policyDetails?.[item.id] ? 'Linked to a policy' : 'Policy details'}</span>
             <span className="block text-caption text-muted">Cover, excess and documents on Insurance</span>
           </span>
-          <span className="flex items-center gap-1 text-[15px] font-semibold text-ink">Open <ChevronRight size={16} aria-hidden="true" /></span>
+          <span className="flex items-center gap-1 text-body font-semibold text-ink">Open <ChevronRight size={16} aria-hidden="true" /></span>
         </button>
       )}
       {isInsurance && (
@@ -657,7 +660,7 @@ export function ItemSheet({ cat, item, properties, budget, ownerName, focus, onC
       )}
 
       <div className="pt-2 border-t border-line">
-        <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] text-[15px] font-medium text-ink-2 underline underline-offset-2 cursor-pointer">Delete item</button>
+        <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] text-body font-medium text-ink-2 underline underline-offset-2 cursor-pointer">Delete item</button>
       </div>
     </Sheet>
   )
@@ -673,12 +676,12 @@ function ItemRow({ item, onOpen }: { item: LineItem; onOpen: () => void }) {
   const days = item.renewalDate ? daysUntil(item.renewalDate) : null
   const flag = days == null ? null
     : days < 0 ? { text: 'Lapsed', cls: 'text-neg' }
-    : days <= 30 && !item.autoRenews ? { text: `Renews in ${days} ${days === 1 ? 'day' : 'days'}`, cls: 'text-warn' }
+    : days <= 30 && !item.autoRenews ? { text: `Renews in ${plural(days, 'day')}`, cls: 'text-warn' }
     : null
   return (
     <button onClick={onOpen} className="w-full flex items-center gap-3 pl-5 min-h-[52px] py-2 text-left border-t border-line cursor-pointer">
       <span className="flex-1 min-w-0">
-        <span className="block text-[15px] text-ink truncate">{item.label}</span>
+        <span className="block text-body text-ink truncate">{item.label}</span>
         {item.paymentMonths && <span className="block text-caption text-muted">{fmt(item.amount)} per payment · {paymentScheduleLabel(item)}{itemAmountForMonth(item) === 0 ? ' · Not charged this month' : ''}</span>}
         {(flag || item.sharedContribution) && (
           <span className="block text-caption text-muted truncate">
@@ -688,7 +691,7 @@ function ItemRow({ item, onOpen }: { item: LineItem; onOpen: () => void }) {
           </span>
         )}
       </span>
-      <span className={`text-[15px] ${itemAmountForMonth(item) > 0 ? 'text-ink' : 'text-faint'}`}>{itemAmountForMonth(item) > 0 ? <Money value={itemAmountForMonth(item)} /> : '—'}</span>
+      <span className={`text-body ${itemAmountForMonth(item) > 0 ? 'text-ink' : 'text-faint'}`}>{itemAmountForMonth(item) > 0 ? <Money value={itemAmountForMonth(item)} /> : '—'}</span>
       <ChevronRight size={16} className="text-faint shrink-0" aria-hidden="true" />
     </button>
   )
@@ -703,7 +706,7 @@ function GroupMeta({ items, extraFlag }: { items: LineItem[]; extraFlag?: string
       {lapsed > 0 && <span className="text-neg font-medium">{lapsed} lapsed · </span>}
       {lapsed === 0 && soon > 0 && <span className="text-warn font-medium">{soon} renewing soon · </span>}
       {extraFlag && <span className="text-warn font-medium">{extraFlag} · </span>}
-      {items.length} {items.length === 1 ? 'item' : 'items'}{names ? ` · ${names}` : ''}
+      {plural(items.length, 'item')}{names ? ` · ${names}` : ''}
     </span>
   )
 }
@@ -727,7 +730,7 @@ function CategoryGroup({ cat, items, ownerName, budget, onOpenItem, extraFlag, a
       {confirmDelete && (
         <ConfirmDelete
           label={cat.label}
-          detail={cat.items.length > 0 ? `This also deletes its ${cat.items.length} ${cat.items.length === 1 ? 'item' : 'items'}. It can't be undone.` : undefined}
+          detail={cat.items.length > 0 ? `This also deletes its ${plural(cat.items.length, 'item')}. It can't be undone.` : undefined}
           onConfirm={() => { deleteCategory(cat.key); setConfirmDelete(false) }}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -735,12 +738,12 @@ function CategoryGroup({ cat, items, ownerName, budget, onOpenItem, extraFlag, a
       <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-3 min-h-[64px] py-2.5 text-left cursor-pointer">
         <OwnerDot owner={cat.owner} label={ownerName(cat.owner)} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[17px] font-medium text-ink truncate">
+          <span className="block text-lead font-medium text-ink truncate">
             {cat.label}{cat.owner !== 'JOINT' && <span className="text-muted font-normal"> · {ownerName(cat.owner)}</span>}
           </span>
           <GroupMeta items={items} extraFlag={extraFlag} />
         </span>
-        <span className={`text-[17px] font-semibold ${total > 0 ? 'text-ink' : 'text-faint'}`}>{total > 0 ? <Money value={total} /> : '—'}</span>
+        <span className={`text-lead font-semibold ${total > 0 ? 'text-ink' : 'text-faint'}`}>{total > 0 ? <Money value={total} /> : '—'}</span>
         {chevron(open)}
       </button>
       {open && (
@@ -754,7 +757,7 @@ function CategoryGroup({ cat, items, ownerName, budget, onOpenItem, extraFlag, a
                   onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setAdding(false) }}
                   className={`${inputClass} flex-1 min-w-0`} aria-label="New item name"
                 />
-                <button onClick={submit} className="bg-ink text-on-ink rounded-xl px-4 min-h-[44px] text-[15px] font-semibold cursor-pointer">Add</button>
+                <button onClick={submit} className="bg-ink text-on-ink rounded-xl px-4 min-h-[44px] text-body font-semibold cursor-pointer">Add</button>
               </div>
             ) : renaming ? (
               <div className="flex gap-2 pl-5 pt-2 border-t border-line">
@@ -763,11 +766,11 @@ function CategoryGroup({ cat, items, ownerName, budget, onOpenItem, extraFlag, a
                   onKeyDown={e => { if (e.key === 'Enter') { renameCategory(cat.key, nameDraft); setRenaming(false) } if (e.key === 'Escape') setRenaming(false) }}
                   className={`${inputClass} flex-1 min-w-0`}
                 />
-                <button onClick={() => { renameCategory(cat.key, nameDraft); setRenaming(false) }} className="bg-ink text-on-ink rounded-xl px-4 min-h-[44px] text-[15px] font-semibold cursor-pointer">Save</button>
+                <button onClick={() => { renameCategory(cat.key, nameDraft); setRenaming(false) }} className="bg-ink text-on-ink rounded-xl px-4 min-h-[44px] text-body font-semibold cursor-pointer">Save</button>
               </div>
             ) : (
               <div className="flex items-center justify-between pl-5 border-t border-line">
-                <button onClick={() => setAdding(true)} className="flex items-center gap-2 min-h-[48px] text-[15px] text-ink-2 cursor-pointer"><Plus size={16} aria-hidden="true" /> Add item</button>
+                <button onClick={() => setAdding(true)} className="flex items-center gap-2 min-h-[48px] text-body text-ink-2 cursor-pointer"><Plus size={16} aria-hidden="true" /> Add item</button>
                 <span className="flex gap-4">
                   <button onClick={() => { setNameDraft(cat.label); setRenaming(true) }} className="min-h-[48px] text-label text-muted cursor-pointer">Rename</button>
                   <button onClick={() => setConfirmDelete(true)} className="min-h-[48px] text-label text-muted cursor-pointer">Delete group</button>
@@ -791,10 +794,10 @@ function DebtGroup({ title, debts, sub, onOpen }: { title: string; debts: Debt[]
       <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-3 min-h-[64px] py-2.5 text-left cursor-pointer">
         <OwnerDot owner={owner} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[17px] font-medium text-ink truncate">{title}</span>
+          <span className="block text-lead font-medium text-ink truncate">{title}</span>
           <span className="block text-label text-muted truncate">{sub}</span>
         </span>
-        <span className="text-[17px] font-semibold"><Money value={total} /></span>
+        <span className="text-lead font-semibold"><Money value={total} /></span>
         {chevron(open)}
       </button>
       {open && (
@@ -804,7 +807,7 @@ function DebtGroup({ title, debts, sub, onOpen }: { title: string; debts: Debt[]
             return (
               <button key={d.id} onClick={onOpen} className="w-full flex items-center gap-3 pl-5 min-h-[52px] py-2 text-left border-t border-line cursor-pointer">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[15px] text-ink truncate">{d.label}</span>
+                  <span className="block text-body text-ink truncate">{d.label}</span>
                   <span className="block text-caption text-muted truncate">
                     {d.isZeroPercent ? '0%' : `${d.interestRate}%`} · {fmt(d.currentBalance)} left
                     {d.currentBalance > 0 && d.monthlyPayment > 0 && (months == null
@@ -812,7 +815,7 @@ function DebtGroup({ title, debts, sub, onOpen }: { title: string; debts: Debt[]
                       : ` · ~${months} months`)}
                   </span>
                 </span>
-                <span className="text-[15px]"><Money value={d.monthlyPayment} /></span>
+                <span className="text-body"><Money value={d.monthlyPayment} /></span>
                 <ChevronRight size={16} className="text-faint shrink-0" aria-hidden="true" />
               </button>
             )
@@ -914,7 +917,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
       {isNew && <AutoFocus selector='input[aria-label="One-off amount"]' />}
       {due === 'past' && <div className="rounded-xl bg-fill p-4 my-3">
         <p className="text-label text-ink mt-0 mb-2">Recorded for {monthName(d.month, true)}{period.byPayday ? ' payday' : ''}. It is not included in the current budget.</p>
-        <button onClick={() => { set({ month: period.key, topUp: undefined }); onClose() }} className="w-full min-h-[48px] rounded-xl bg-ink text-on-ink text-[15px] font-semibold">Move to this pay period</button>
+        <button onClick={() => { set({ month: period.key, topUp: undefined }); onClose() }} className="w-full min-h-[48px] rounded-xl bg-ink text-on-ink text-body font-semibold">Move to this pay period</button>
         <p className="text-caption text-muted mt-2 mb-0">Moves the existing cost. Its amount and paid or funded status stay the same.</p>
       </div>}
 
@@ -928,7 +931,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
       />
 
       <div className="py-2.5 border-t border-line">
-        <div className="text-[15px] text-ink mb-2">Who pays</div>
+        <div className="text-body text-ink mb-2">Who pays</div>
         <div className="seg" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="group" aria-label="Who pays">
           {(['JOINT', 'NIAMH', 'RUPERT'] as const).map(o => (
             <button key={o} aria-pressed={d.owner === o} onClick={() => {
@@ -943,7 +946,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
       </div>
 
       <div className="py-2.5 border-t border-line">
-        <div className="text-[15px] text-ink mb-2">When’s it due?</div>
+        <div className="text-body text-ink mb-2">When’s it due?</div>
         <div className="seg" style={{ gridTemplateColumns: '1.3fr 1.2fr .75fr' }} role="group" aria-label="When it’s due">
           {(['now', 'next', 'later'] as const).map(v => (
             <button key={v} aria-pressed={due === v} onClick={() => setDue(v)}><span className="lbl">{dueLabels[v]}</span></button>
@@ -968,7 +971,7 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
       </div>
 
       <div className="py-2.5 border-t border-line">
-        <div className="text-[15px] text-ink mb-2">Pay it from</div>
+        <div className="text-body text-ink mb-2">Pay it from</div>
         <div className="seg" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }} role="group" aria-label="Pay it from">
           <button aria-pressed={!d.fromSavings} onClick={() => setFromSavings(false)}><span className="lbl">{due === 'now' ? 'This month’s money' : 'That month’s money'}</span></button>
           <button aria-pressed={!!d.fromSavings} onClick={() => setFromSavings(true)}><span className="lbl">Savings</span></button>
@@ -1004,11 +1007,11 @@ function OneOffSheet({ initial, budget, properties, ownerName, onClose }: {
         </button>
       ) : (
         <div className="pt-2 border-t border-line flex items-center justify-between gap-3">
-          <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] text-[15px] font-medium text-ink-2 underline underline-offset-2 cursor-pointer">Remove</button>
+          <button onClick={() => setConfirmDelete(true)} className="min-h-[44px] text-body font-medium text-ink-2 underline underline-offset-2 cursor-pointer">Remove</button>
           {canDone && (
             <button
               onClick={() => { setOneOffDone(initial.id!, !d.done); setD(x => ({ ...x, done: !x.done || undefined })) }}
-              className={`min-h-[44px] px-4 rounded-xl text-[15px] font-semibold cursor-pointer ${d.done ? 'bg-fill text-ink' : 'bg-ink text-on-ink'}`}
+              className={`min-h-[44px] px-4 rounded-xl text-body font-semibold cursor-pointer ${d.done ? 'bg-fill text-ink' : 'bg-ink text-on-ink'}`}
             >
               {d.done ? (d.fromSavings ? 'Paid · undo' : 'Topped up · undo') : d.fromSavings ? 'Mark as paid' : 'Mark as topped up'}
             </button>
@@ -1038,10 +1041,10 @@ function OneOffGroup({ now, upcoming, period, ownerName, onOpen, onAdd }: {
       <button key={o.id} onClick={() => onOpen(o.id)} className="w-full flex items-center gap-3 pl-5 min-h-[52px] py-2 text-left border-t border-line cursor-pointer">
         <OwnerDot owner={o.owner} label={ownerName(o.owner)} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[15px] text-ink truncate">{o.label}</span>
+          <span className="block text-body text-ink truncate">{o.label}</span>
           {status && <span className="block text-caption text-muted truncate">{status}</span>}
         </span>
-        <span className={`text-[15px] ${o.amount > 0 ? 'text-ink' : 'text-faint'}`}>{o.amount > 0 ? <Money value={o.amount} /> : '—'}</span>
+        <span className={`text-body ${o.amount > 0 ? 'text-ink' : 'text-faint'}`}>{o.amount > 0 ? <Money value={o.amount} /> : '—'}</span>
         <ChevronRight size={16} className="text-faint shrink-0" aria-hidden="true" />
       </button>
     )
@@ -1051,10 +1054,10 @@ function OneOffGroup({ now, upcoming, period, ownerName, onOpen, onAdd }: {
       <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-3 min-h-[64px] py-2.5 text-left cursor-pointer">
         <OwnerDot owner={owner} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[17px] font-medium text-ink truncate">One-offs</span>
+          <span className="block text-lead font-medium text-ink truncate">One-offs</span>
           <span className="block text-label text-muted truncate">{sub}</span>
         </span>
-        <span className={`text-[17px] font-semibold ${counted > 0 ? 'text-ink' : 'text-faint'}`}>{counted > 0 ? <Money value={counted} /> : '—'}</span>
+        <span className={`text-lead font-semibold ${counted > 0 ? 'text-ink' : 'text-faint'}`}>{counted > 0 ? <Money value={counted} /> : '—'}</span>
         {chevron(open)}
       </button>
       {open && (
@@ -1099,7 +1102,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   const now = new Date()
   const greeting = now.toLocaleDateString('en-GB', { month: 'long' }) + ' budget'
   const pdN = paydayFor(data, 'NIAMH'), pdR = paydayFor(data, 'RUPERT')
-  const inDays = (d: number) => d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`
+  const inDays = (d: number) => d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${plural(d, 'day')}`
   const timing = (() => {
     const one = (pd: number | undefined) => {
       const pay = nextPayday(pd)
@@ -1107,7 +1110,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       // Name the day when a weekend or bank holiday has moved it earlier.
       const moved = pay.date.getDate() !== Math.min(pd, new Date(pay.date.getFullYear(), pay.date.getMonth() + 1, 0).getDate())
       const when = moved ? ` (${pay.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })})` : ''
-      return pay.days === 0 ? 'Payday today' : `${pay.days} ${pay.days === 1 ? 'day' : 'days'} to payday${when}`
+      return pay.days === 0 ? 'Payday today' : `${plural(pay.days, 'day')} to payday${when}`
     }
     const mine = ownerTab === 'NIAMH' ? one(pdN) : ownerTab === 'RUPERT' ? one(pdR) : null
     if (mine) return mine
@@ -1118,7 +1121,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     const shared = one(pdN ?? pdR)
     if (shared) return shared
     const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate()
-    return `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in ${now.toLocaleDateString('en-GB', { month: 'long' })}`
+    return `${plural(daysLeft, 'day')} left in ${now.toLocaleDateString('en-GB', { month: 'long' })}`
   })()
   // Two paydays already fill the line, so the save time is left off then.
   const twoPaydays = !ownerTab && !!pdN && !!pdR && pdN !== pdR
@@ -1196,10 +1199,11 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
   // The headline is the full period's joint funding requirement, including
   // one-offs that need a separate top-up. Done marks funding, not a discount.
   const jointPot = totals.expJoint + totals.savJoint + totals.debtJoint
+  const shownJoint = displayedShares(jointPot, totals.joint.first, totals.joint.second)
   const [editingSplit, setEditingSplit] = useState(false)
   const pair: {owner: Owner; label: string; value: number}[] = [
-    { owner: 'NIAMH', label: ownerName('NIAMH') + ' · ' + totals.joint.firstPct + '%', value: totals.joint.first },
-    { owner: 'RUPERT', label: ownerName('RUPERT') + ' · ' + totals.joint.secondPct + '%', value: totals.joint.second },
+    { owner: 'NIAMH', label: ownerName('NIAMH') + ' · ' + totals.joint.firstPct + '%', value: shownJoint.first },
+    { owner: 'RUPERT', label: ownerName('RUPERT') + ' · ' + totals.joint.secondPct + '%', value: shownJoint.second },
   ]
   const split = householdCostSplit(data, totals)
   const jointSegments: Segment[] = [
@@ -1227,7 +1231,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     </>,
   } : undefined
   const leftToSpend = {
-    label: totals.net < 0 ? 'Over budget by' : 'Left to spend', value: Math.abs(totals.net), negative: totals.net < 0,
+    label: totals.net < 0 ? 'Over budget by' : 'Left to spend', value: Math.abs(totals.net), negative: totals.net < 0, nearest: true,
     sub: <>of <span className="num">{fmt(totals.totalInc)}</span> take-home</>,
     // Compare like with like: one-offs would make an ordinary month look overspent.
     delta: lastMonthLeft != null ? budget.regularTotals.net - lastMonthLeft : null,
@@ -1248,7 +1252,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     }
     if (ownerTab === 'JOINT') {
       return <Hero
-        label="Into the joint account" value={jointPot} suffix="this month" headNote={headNote}
+        label="Into the joint account" value={shownJoint.total} suffix="this month" headNote={headNote}
         pair={pair} segments={jointSegments}
         topUps={topUps} onTopUp={budget.setOneOffDone}
       />
@@ -1261,7 +1265,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       const left = n ? totals.netN : totals.netR
       const direct = n ? split.sharedByN : split.sharedByR
       return <Hero
-        label={left < 0 ? `${ownerName(ownerTab)} is over by` : `${ownerName(ownerTab)}’s spending money`} value={Math.abs(left)} negative={left < 0} suffix="this month"
+        label={left < 0 ? `${ownerName(ownerTab)} is over by` : `${ownerName(ownerTab)}’s spending money`} value={Math.abs(left)} negative={left < 0} nearest suffix="this month"
         segments={[
           { label: 'To joint', value: n ? totals.joint.first : totals.joint.second, color: 'var(--chart-1)' },
           { label: 'Own & saving', value: own + save, color: 'var(--chart-3)' },
@@ -1273,13 +1277,13 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
     }
     if (jointPot <= 0) {
       return <Hero
-        label={leftToSpend.label} value={leftToSpend.value} negative={leftToSpend.negative}
+        label={leftToSpend.label} value={leftToSpend.value} negative={leftToSpend.negative} nearest
         segments={[{ label: 'Spending', value: totals.totalExp, color: 'var(--chart-1)' }, { label: 'Saving', value: totals.totalSav, color: 'var(--chart-3)' }, { label: 'Free', value: Math.max(0, totals.net), color: 'var(--chart-2)' }]}
         secondary={{ label: 'Take-home', value: totals.totalInc, sub: 'after bills and saving', delta: leftToSpend.delta }}
       />
     }
     return <Hero
-      label="Into the joint account this month" value={jointPot} pair={pair} headNote={headNote}
+      label="Into the joint account this month" value={shownJoint.total} pair={pair} headNote={headNote}
       segments={jointSegments}
       topUps={topUps} onTopUp={budget.setOneOffDone}
       note={directNote}
@@ -1326,7 +1330,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         )}
       </div>
       {propertySummary && <div className="sm:hidden font-semibold break-words">{propertySummary.property.label}</div>}
-      <p className="text-[15px] text-muted m-0 mt-0.5 num">{timing}{asOf}</p>
+      <p className="text-body text-muted m-0 mt-0.5 num">{timing}{asOf}</p>
 
       {/* owner filter */}
       <div className={`seg people-filter mt-4 ${(['NIAMH','RUPERT','JOINT'] as const).some(t => ownerName(t).length > 8) ? 'long-names' : ''}`} role="group" aria-label="Show money for">
@@ -1357,7 +1361,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         return (
           <LapsedBanner
             key={a.id}
-            title={`${item.label} ${isInsuranceItem(item.label) ? 'lapsed' : 'ended'} ${ago === 0 ? 'today' : `${ago} ${ago === 1 ? 'day' : 'days'} ago`}`}
+            title={`${item.label} ${isInsuranceItem(item.label) ? 'lapsed' : 'ended'} ${ago === 0 ? 'today' : `${plural(ago, 'day')} ago`}`}
             meta={a.meta}
             onOpen={() => setSheet({ catKey, itemId, focus: 'amount' })}
             onRenewed={() => { updateItemRenewal(catKey, itemId, plusYear(item.renewalDate!)); setSheet({ catKey, itemId, focus: 'amount' }) }}
@@ -1370,8 +1374,8 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         <button onClick={onOpenRenewals} className="panel w-full mt-4 px-4 py-3 flex items-center gap-3 text-left cursor-pointer">
           <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-warn-tint text-warn"><CalendarClock size={19} aria-hidden="true" /></span>
           <span className="flex-1 min-w-0">
-            <span className="block text-[15px] font-semibold text-ink">{comingUp.length} renewing in the next 60 days</span>
-            <span className="block text-label text-muted truncate">{comingUp.slice(0, 2).map(r => `${r.label} · ${r.days === 0 ? 'today' : `${r.days} ${r.days === 1 ? 'day' : 'days'}`}`).join(', ')}</span>
+            <span className="block text-body font-semibold text-ink">{comingUp.length} renewing in the next 60 days</span>
+            <span className="block text-label text-muted truncate">{comingUp.slice(0, 2).map(r => `${r.label} · ${r.days === 0 ? 'today' : plural(r.days, 'day')}`).join(', ')}</span>
             <RenewalBar days={comingUp[0].days} />
           </span>
           <ChevronRight size={18} className="text-faint shrink-0" aria-hidden="true" />
@@ -1381,8 +1385,8 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       {isEmpty && !propertyId ? (
         <section className="panel p-5 mt-4">
           <h2 className="text-[19px] font-semibold m-0">Let’s set up your month</h2>
-          <p className="text-[15px] text-ink-2 mt-1 mb-3">Three quick steps and Budge shows what each of you puts into the joint account, and what’s left.</p>
-          <ol className="m-0 pl-5 space-y-1.5 text-[15px] text-ink">
+          <p className="text-body text-ink-2 mt-1 mb-3">Three quick steps and Budge shows what each of you puts into the joint account, and what’s left.</p>
+          <ol className="m-0 pl-5 space-y-1.5 text-body text-ink">
             <li>Add take-home pay under <b>Coming in</b></li>
             <li>Add the shared bills under <b>Spending</b>, as Joint</li>
             <li>Add savings and homes on <b>Wealth</b></li>
@@ -1398,7 +1402,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         {editingSplit && <SplitSheet budget={budget} onClose={() => setEditingSplit(false)} />}
       </>}
 
-      {!isEmpty && <button onClick={() => setSharingMonth(true)} className="w-full flex items-center justify-center gap-2 min-h-[48px] mt-3 rounded-xl bg-fill text-ink text-[15px] font-semibold cursor-pointer">
+      {!isEmpty && <button onClick={() => setSharingMonth(true)} className="w-full flex items-center justify-center gap-2 min-h-[48px] mt-3 rounded-xl bg-fill text-ink text-body font-semibold cursor-pointer">
         <Share2 size={17} aria-hidden="true" /> Share this month
       </button>}
 
@@ -1406,31 +1410,31 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
         <button onClick={addOneOff} className="w-full flex items-center gap-3 min-h-[52px] mt-3 border-b border-line text-left cursor-pointer">
           <Plus size={18} className="text-ink-2 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0">
-            <span className="block text-[15px] font-medium text-ink">Add a big one-off cost</span>
+            <span className="block text-body font-medium text-ink">Add a big one-off cost</span>
             <span className="block text-caption text-muted">Repairs, annual bills, deposits</span>
           </span>
         </button>
       )}
 
       {pastOneOffs.length > 0 && <details className="mt-3 border-b border-line pb-2">
-        <summary className="min-h-[48px] flex items-center cursor-pointer text-[15px] text-ink-2 underline underline-offset-4">Previous one-off costs ({pastOneOffs.length})</summary>
+        <summary className="min-h-[48px] flex items-center cursor-pointer text-body text-ink-2 underline underline-offset-4">Previous one-off costs ({pastOneOffs.length})</summary>
         <p className="text-caption text-muted mt-1 mb-2">Earlier costs are kept here. Open one to move it to this pay period if needed.</p>
         {pastOneOffs.map(o => <button key={o.id} onClick={() => openOneOff(o.id)} className="flex items-center gap-3 w-full min-h-[60px] py-2 text-left border-t border-line">
-          <OwnerDot owner={o.owner} label={ownerName(o.owner)} /><span className="flex-1 min-w-0"><span className="block text-[15px] font-medium truncate">{o.label}</span><span className="block text-caption text-muted">{ownerName(o.owner)} · {monthName(o.month, true)}{o.done ? o.fromSavings ? ' · Paid from savings' : ' · Funded' : ''}</span></span><Money value={o.amount} /><ChevronRight size={16} className="text-muted shrink-0" />
+          <OwnerDot owner={o.owner} label={ownerName(o.owner)} /><span className="flex-1 min-w-0"><span className="block text-body font-medium truncate">{o.label}</span><span className="block text-caption text-muted">{ownerName(o.owner)} · {monthName(o.month, true)}{o.done ? o.fromSavings ? ' · Paid from savings' : ' · Funded' : ''}</span></span><Money value={o.amount} /><ChevronRight size={16} className="text-muted shrink-0" />
         </button>)}
       </details>}
 
       </div>
       <div ref={spending} tabIndex={-1} className="min-w-0 lg:pt-1 lg:[&>div:first-child]:mt-0">
       {/* spending */}
-      <SectionHead title="Spending" meta={<>{spendGroupCount} {spendGroupCount === 1 ? 'group' : 'groups'} · <b className="text-ink font-semibold"><Money value={spendTotal} /></b></>} />
+      <SectionHead title="Spending" meta={<>{plural(spendGroupCount, 'group')} · <b className="text-ink font-semibold"><Money value={spendTotal} /></b></>} />
       {oneOffsNow.length > 0 && (
         <OneOffGroup now={oneOffsNow} upcoming={oneOffsLater} period={period} ownerName={ownerName} onOpen={openOneOff} onAdd={addOneOff} />
       )}
       {mortgages.length > 0 && (
         <DebtGroup
           title="Home loans" debts={mortgages} onOpen={onNavigateToDebts}
-          sub={`${mortgages.length} ${mortgages.length === 1 ? 'mortgage' : 'mortgages'}${properties.length > 1 && mortgages.length > 1 ? ' · both homes' : ''}`}
+          sub={`${plural(mortgages.length, 'mortgage')}${properties.length > 1 && mortgages.length > 1 ? ' · both homes' : ''}`}
         />
       )}
       {spendGroups.map(({ cat, items }) => {
@@ -1448,7 +1452,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       {otherDebts.length > 0 && (
         <DebtGroup
           title="Debt repayments" debts={otherDebts} onOpen={onNavigateToDebts}
-          sub={`${otherDebts.length} ${otherDebts.length === 1 ? 'debt' : 'debts'} · ${otherDebts.map(d => d.label).slice(0, 3).join(', ')}`}
+          sub={`${plural(otherDebts.length, 'debt')} · ${otherDebts.map(d => d.label).slice(0, 3).join(', ')}`}
         />
       )}
       {!propertyId && (
@@ -1468,18 +1472,18 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
               </select>
             </div>
             <div className="flex gap-2">
-              <button onClick={submitCat} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[48px] text-[15px] font-semibold cursor-pointer">Add group</button>
-              <button onClick={() => setAddingCat(false)} className="px-5 bg-fill rounded-xl min-h-[48px] text-[15px] cursor-pointer">Cancel</button>
+              <button onClick={submitCat} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[48px] text-body font-semibold cursor-pointer">Add group</button>
+              <button onClick={() => setAddingCat(false)} className="px-5 bg-fill rounded-xl min-h-[48px] text-body cursor-pointer">Cancel</button>
             </div>
           </div>
         ) : (
-          <button onClick={() => setAddingCat(true)} className="w-full flex items-center gap-3 min-h-[52px] border-t border-line text-[15px] text-ink-2 cursor-pointer">
+          <button onClick={() => setAddingCat(true)} className="w-full flex items-center gap-3 min-h-[52px] border-t border-line text-body text-ink-2 cursor-pointer">
             <Plus size={18} aria-hidden="true" /> Add a group
           </button>
         )
       )}
       {propertyId && spendGroups.length === 0 && visibleDebts.length === 0 && (
-        <p className="text-[15px] text-muted mt-3">
+        <p className="text-body text-muted mt-3">
           Nothing linked to this home yet. Open any bill and choose it under <b className="text-ink">Home</b>, and link its mortgage on Wealth.
         </p>
       )}
@@ -1487,7 +1491,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       {/* saving */}
       {saveGroups.length > 0 && (
         <>
-          <SectionHead title="Saving" meta={<>{itemCount(saveGroups)} items · <b className="text-ink font-semibold"><Money value={sum(saveGroups)} /></b></>} />
+          <SectionHead title="Saving" meta={<>{plural(itemCount(saveGroups), 'item')} · <b className="text-ink font-semibold"><Money value={sum(saveGroups)} /></b></>} />
           {saveGroups.map(({ cat, items }) => (
             <CategoryGroup key={cat.key} cat={cat} items={items} ownerName={ownerName} budget={budget} allowEdit={!propertyId} onOpenItem={openItemSheet} />
           ))}
@@ -1498,7 +1502,7 @@ export default function BudgetScreen({ budget, tab, onTabChange, onNavigateToDeb
       {/* coming in */}
       {incomeGroups.length > 0 && (
         <>
-          <SectionHead title="Coming in" meta={<>{itemCount(incomeGroups)} items · <b className="text-ink font-semibold"><Money value={sum(incomeGroups)} /></b></>} />
+          <SectionHead title="Coming in" meta={<>{plural(itemCount(incomeGroups), 'item')} · <b className="text-ink font-semibold"><Money value={sum(incomeGroups)} /></b></>} />
           {incomeGroups.map(({ cat, items }) => (
             <CategoryGroup key={cat.key} cat={cat} items={items} ownerName={ownerName} budget={budget} allowEdit={!propertyId} onOpenItem={openItemSheet} />
           ))}
