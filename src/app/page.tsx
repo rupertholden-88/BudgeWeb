@@ -93,7 +93,7 @@ function SetupScreen({ onDone, updateOwnerName, signIn, isSignedIn }: {
           <>
             <button
               onClick={signIn}
-              className="w-full mt-3 bg-transparent text-ink border-[1.5px] border-border rounded-lg py-3 cursor-pointer text-sm font-medium flex items-center justify-center gap-2"
+              className="w-full mt-3 bg-transparent text-ink border-[1.5px] border-border rounded-xl py-3 cursor-pointer text-sm font-medium flex items-center justify-center gap-2"
             >
               <User size={15} /> Continue with Google
             </button>
@@ -128,7 +128,7 @@ export default function HomePage() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>()
   const swipeRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const { data, user, authLoading, cloudLoading, localLoading, signIn, signOutUser, updateOwnerName } = budget
-  // Renewals that need acting on badge the Renewals tab; everything else badges Analysis.
+  // Renewals that need acting on badge the Renewals tab; everything else badges Insights.
   const attention = needsAttention(data)
   const renewalCount = attention.filter(a => a.action.type === 'renewal' || a.id.startsWith('mortgage:')).length
   const attentionCount = attention.length - renewalCount
@@ -199,7 +199,7 @@ export default function HomePage() {
 
   const status = budget.saveStatus
   const saved = (status === 'synced' || status === 'local') && (
-    <span role="status" className="block text-[12px] leading-4 font-medium">
+    <span role="status" className="block text-caption leading-4 font-medium">
       {status === 'synced' ? 'Synced' : 'Saved on this device'}
     </span>
   )
@@ -288,7 +288,7 @@ export default function HomePage() {
               key={id}
               onClick={() => setScreen(id)}
               aria-current={navScreen === id ? 'page' : undefined}
-              className={`flex items-center gap-3 px-3 min-h-[44px] rounded-xl cursor-pointer text-[15px] text-left ${navScreen === id ? 'bg-fill text-ink font-semibold' : 'text-muted font-medium hover:bg-fill'}`}
+              className={`flex items-center gap-3 px-3 min-h-[44px] rounded-xl cursor-pointer text-body text-left ${navScreen === id ? 'bg-fill text-ink font-semibold' : 'text-muted font-medium hover:bg-fill'}`}
             >
               <Icon size={20} strokeWidth={navScreen === id ? 2.1 : 1.75} aria-hidden="true" />
               <span className="flex-1">{label}</span>
@@ -302,7 +302,7 @@ export default function HomePage() {
           <button
             onClick={() => setScreen('settings')}
             aria-current={screen === 'settings' ? 'page' : undefined}
-            className={`mt-3 flex items-center gap-3 px-3 min-h-[44px] rounded-xl cursor-pointer text-[15px] text-left ${screen === 'settings' ? 'bg-fill text-ink font-semibold' : 'text-muted font-medium hover:bg-fill'}`}
+            className={`mt-3 flex items-center gap-3 px-3 min-h-[44px] rounded-xl cursor-pointer text-body text-left ${screen === 'settings' ? 'bg-fill text-ink font-semibold' : 'text-muted font-medium hover:bg-fill'}`}
           >
             <Cog size={20} strokeWidth={screen === 'settings' ? 2.1 : 1.75} aria-hidden="true" />
             <span className="flex-1">Settings</span>
@@ -312,7 +312,7 @@ export default function HomePage() {
           {user ? account : (
             <button onClick={signIn} className="w-full text-left min-h-[44px] rounded-xl cursor-pointer">
               <span className="flex items-center gap-1.5 text-label text-muted"><User size={14} aria-hidden="true" /> On this device only</span>
-              <span className="block text-[15px] font-semibold text-ink underline underline-offset-2 mt-0.5">Back up with Google</span>
+              <span className="block text-body font-semibold text-ink underline underline-offset-2 mt-0.5">Back up with Google</span>
             </button>
           )}
         </div>
@@ -346,7 +346,7 @@ export default function HomePage() {
             }} />}
             {screen === 'budget'   && <BudgetScreen   budget={budget} tab={activeTab} onTabChange={setTab} onNavigateToDebts={() => { setFocusBorrowing(true); setScreen('wealth') }} onOpenInsurance={id => openInsurance('budget', id)} onOpenRenewals={() => setScreen('renewals')} onToast={showToast} />}
             {screen === 'charts'   && <ChartsScreen budget={budget} showSchedule={showSchedule} setShowSchedule={setShowSchedule} onOpenProperty={id => { setFocusPropertyId(id); setScreen('wealth') }} onOpenWealth={() => setScreen('wealth')} onOpenBudget={() => setScreen('budget')} onOpenRenewals={() => setScreen('renewals')} />}
-            {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onSavePayslip={budget.savePayslip} onSavePayslipBatch={budget.savePayslipBatch} onDeletePayslip={budget.deletePayslip} onUpdateItemAmount={budget.updateItemAmount} onOpenMortgage={setMortgageId} onOpenAnalysis={() => setScreen('charts')} onOpenWealth={section => {
+            {screen === 'advisor' && <AdvisorScreen owner={advisorOwner} onSelectOwner={setAdvisorOwner} data={data} onRecordIsa={budget.recordIsaAmount} onUpdateChildcare={budget.updateChildcarePlan} onSavePayslip={budget.savePayslip} onSavePayslipBatch={budget.savePayslipBatch} onDeletePayslip={budget.deletePayslip} onUpdateItemAmount={budget.updateItemAmount} onOpenMortgage={setMortgageId} onOpenInsights={() => setScreen('charts')} onOpenWealth={section => {
               setFocusWealthSection(section)
               setScreen('wealth')
             }} />}

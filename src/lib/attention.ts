@@ -1,9 +1,9 @@
 import { mortgageReviews } from './mortgage'
-import { BudgetData, Owner, Fuel, upcomingRenewals, energySwitchReminders, debtPayoff, isMortgage, fmt } from './models'
+import { BudgetData, Owner, Fuel, upcomingRenewals, energySwitchReminders, debtPayoff, isMortgage, fmt, plural } from './models'
 
 /**
  * Everything that needs one of the couple to act, worst first. Shared by the
- * Today inbox and the Analysis tab badge so the two can never disagree.
+ * Today inbox and the Insights tab badge so the two can never disagree.
  */
 export type AttentionAction =
   | { type: 'renewal'; catKey: string; itemId: string }
@@ -51,7 +51,7 @@ export function needsAttention(data: BudgetData): AttentionItem[] {
       })
     } else if (r.days >= 0 && r.days <= 14 && !r.autoRenews) {
       items.push({
-        id: `renewal:${r.id}`, severity: 'warn', when: r.days === 0 ? 'Today' : `${r.days} ${r.days === 1 ? 'day' : 'days'}`, whenSub: `to ${day(r.date)}`,
+        id: `renewal:${r.id}`, severity: 'warn', when: r.days === 0 ? 'Today' : plural(r.days, 'day'), whenSub: `to ${day(r.date)}`,
         title: `${r.label} ${r.isInsurance ? 'cover ends' : 'ends'} soon`,
         body: 'It isn’t set to auto-renew. Compare prices now, then renew or switch.',
         owner: r.owner, meta, action: { type: 'renewal', catKey: cat.key, itemId: r.id }, sortKey: r.days,

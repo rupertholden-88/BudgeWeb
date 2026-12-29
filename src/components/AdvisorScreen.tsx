@@ -38,7 +38,7 @@ function SavingsComparison({ accounts, trackedRoom, onOpenAccounts }: { accounts
   const difference = result && Math.round(result.difference * 100) / 100
   const tooMuch = numeric(amount) > (trackedRoom ?? numeric(room))
   return <details className="border-t border-line mt-3 pt-2">
-    <summary className="py-3 text-[17px] font-semibold cursor-pointer">Would a cash ISA earn more?</summary>
+    <summary className="py-3 text-lead font-semibold cursor-pointer">Would a cash ISA earn more?</summary>
     <p className={caption}>Compare the interest you could keep on the same cash in two accounts.</p>
     {sourceAccounts.length > 0 && <label className="block text-label font-medium mb-3">Start with a recorded savings account
       <select className={`${inputClass} w-full mt-1.5`} value={sourceId} onChange={event => {
@@ -94,14 +94,14 @@ function MortgageTarget({ propertyValue, balance }: { propertyValue: number; bal
   </details>
 }
 
-export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa, onUpdateChildcare, onSavePayslip, onSavePayslipBatch, onDeletePayslip, onUpdateItemAmount, onOpenWealth, onOpenMortgage, onOpenAnalysis }: {
+export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa, onUpdateChildcare, onSavePayslip, onSavePayslipBatch, onDeletePayslip, onUpdateItemAmount, onOpenWealth, onOpenMortgage, onOpenInsights }: {
   owner: 'NIAMH' | 'RUPERT'; onSelectOwner: (owner: 'NIAMH' | 'RUPERT') => void
   data: BudgetData; onRecordIsa: RecordIsa; onUpdateChildcare: UpdateChildcarePlan
   onSavePayslip?: (catKey: string, itemId: string, slip: Payslip, apply: boolean) => void
   onSavePayslipBatch?: (catKey: string, itemId: string, slips: Payslip[], applyLatest: boolean) => void
   onDeletePayslip?: (catKey: string, itemId: string, month: string) => void
   onUpdateItemAmount?: (catKey: string, itemId: string, amount: number) => void
-  onOpenWealth: (section: WealthSection) => void; onOpenMortgage: (id: string) => void; onOpenAnalysis: () => void
+  onOpenWealth: (section: WealthSection) => void; onOpenMortgage: (id: string) => void; onOpenInsights: () => void
 }) {
   const year = ukTaxYear()
   const records = data.isaRecords ?? []
@@ -177,6 +177,6 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
       </div>
     </div>
     <div className="mt-5 flex flex-wrap items-center gap-x-3">
-      <button onClick={onOpenAnalysis} className={action}>View household financial health in Analysis</button></div>
+      <button onClick={onOpenInsights} className={action}>View household financial health in Insights</button></div>
   </div>
 }

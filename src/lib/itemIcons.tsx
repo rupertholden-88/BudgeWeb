@@ -87,7 +87,7 @@ export function IconPicker({ label, value, onChange }: { label: string; value?: 
     <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Icon">
       <button role="radio" aria-checked={!value} aria-label={`Automatic (${ITEM_ICONS[guess].label})`} title="Automatic" onClick={() => onChange(undefined)} className={`${cell(!value)} relative`}>
         <Guess size={20} aria-hidden="true" />
-        <span className={`absolute bottom-0.5 text-[9px] font-semibold ${!value ? 'text-on-ink' : 'text-muted'}`}>AUTO</span>
+        <span className={`absolute bottom-0.5 text-caption font-semibold ${!value ? 'text-on-ink' : 'text-muted'}`}>AUTO</span>
       </button>
       {Object.entries(ITEM_ICONS).map(([k, { Icon, label: l }]) => (
         <button key={k} role="radio" aria-checked={value === k} aria-label={l} title={l} onClick={() => onChange(k)} className={cell(value === k)}>
@@ -114,8 +114,8 @@ export function IconChooser({ label, value, onChange }: { label: string; value?:
         >
           <ItemIcon label={label} chosen={value} size={20} />
         </button>
-        <span className="flex-1 min-w-0 text-[15px] text-ink">{name} <span className="text-muted">{value ? '' : '(automatic)'}</span></span>
-        <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="shrink-0 px-4 min-h-[44px] rounded-xl bg-fill text-[15px] font-semibold text-ink cursor-pointer">
+        <span className="flex-1 min-w-0 text-body text-ink">{name} <span className="text-muted">{value ? '' : '(automatic)'}</span></span>
+        <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="shrink-0 px-4 min-h-[44px] rounded-xl bg-fill text-body font-semibold text-ink cursor-pointer">
           {open ? 'Cancel' : 'Change icon'}
         </button>
       </div>

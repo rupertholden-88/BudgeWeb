@@ -7,6 +7,7 @@ import { deriveTaxYearPlan, slipsWithEffectiveBonuses, type DerivedTaxYearPlan }
 import { pickedPayslip } from '@/lib/pickedPayslip'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
+import { plural } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
 import TaxTrapInfographic from './TaxTrapInfographic'
 
@@ -162,8 +163,8 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">
             {outOfSyncWithDerived
-              ? `${derived.slipCount} confirmed ${derived.slipCount === 1 ? 'payslip' : 'payslips'} available (${fmtYm(derived.fromMonth)}${derived.fromMonth !== derived.toMonth ? ` – ${fmtYm(derived.toMonth)}` : ''})`
-              : `Populated from ${derived.slipCount} confirmed ${derived.slipCount === 1 ? 'payslip' : 'payslips'} (${fmtYm(derived.fromMonth)}${derived.fromMonth !== derived.toMonth ? ` – ${fmtYm(derived.toMonth)}` : ''})`}
+              ? `${plural(derived.slipCount, 'confirmed payslip')} available (${fmtYm(derived.fromMonth)}${derived.fromMonth !== derived.toMonth ? ` – ${fmtYm(derived.toMonth)}` : ''})`
+              : `Populated from ${plural(derived.slipCount, 'confirmed payslip')} (${fmtYm(derived.fromMonth)}${derived.fromMonth !== derived.toMonth ? ` – ${fmtYm(derived.toMonth)}` : ''})`}
           </span>
           {outOfSyncWithDerived && (
             <button

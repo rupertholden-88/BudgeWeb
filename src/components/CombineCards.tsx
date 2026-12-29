@@ -48,7 +48,7 @@ export default function CombineCards({ debts }: { debts: Debt[] }) {
         <span className="text-muted mt-px shrink-0"><CreditCard size={16} aria-hidden="true" /></span>
         <div className="min-w-0">
           <div className="section-label">{cards.length > 1 ? 'Combine your cards' : 'Move to a 0% card'}</div>
-          <div className={`text-[15px] font-semibold mt-0.5 ${s != null && s >= 10 ? 'text-pos' : 'text-ink'}`}>{verdict}</div>
+          <div className={`text-body font-semibold mt-0.5 ${s != null && s >= 10 ? 'text-pos' : 'text-ink'}`}>{verdict}</div>
         </div>
       </div>
 
@@ -116,10 +116,10 @@ function Row({ label, sub, value, strong }: { label: string; sub: string; value:
   return (
     <div className="flex items-start justify-between gap-3 py-2.5 border-b border-border last:border-b-0">
       <div className="min-w-0">
-        <div className="text-[15px] font-medium text-ink">{label}</div>
+        <div className="text-body font-medium text-ink">{label}</div>
         <div className="text-caption text-muted [text-wrap:pretty]">{sub}</div>
       </div>
-      <div className={`text-[15px] tabular-nums shrink-0 ${strong ? 'font-semibold text-pos' : 'text-ink'}`}>{value}</div>
+      <div className={`text-body tabular-nums shrink-0 ${strong ? 'font-semibold text-pos' : 'text-ink'}`}>{value}</div>
     </div>
   )
 }

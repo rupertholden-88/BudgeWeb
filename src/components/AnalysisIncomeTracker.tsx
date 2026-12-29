@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { useBudget } from '@/hooks/useBudget'
 import PayslipReview from './PayslipReview'
 import TaxYearIncomeTracker from './TaxYearIncomeTracker'
+import { plural } from '@/lib/models'
 
 type Props = { budget: ReturnType<typeof useBudget>; onOpenBudget?: () => void; defaultOpen?: boolean }
 
@@ -25,7 +26,7 @@ export default function AnalysisIncomeTracker({ budget, onOpenBudget, defaultOpe
       Income &amp; payslip history
       <span className="block text-caption text-muted font-normal">
         {totalRecorded > 0
-          ? `${totalRecorded} ${totalRecorded === 1 ? 'payslip' : 'payslips'} recorded · import folders or forecast tax-year income`
+          ? `${plural(totalRecorded, 'payslip')} recorded · import folders or forecast tax-year income`
           : 'Import a folder of payslips to build your income history and tax-year forecast'}
       </span>
     </summary>

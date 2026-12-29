@@ -445,8 +445,23 @@ export function calcTotals(budget: BudgetData, opts: { oneOffs?: boolean; now?: 
   }
 }
 
-export const fmt = (n: number) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n)
+/** Count label that stays grammatical: 1 item, 2 items. */
+export function plural(n: number, singular: string, pluralForm = singular + 's') {
+  return `${n} ${n === 1 ? singular : pluralForm}`
+}
+
+/** Nearest whole pound, after rounding to pennies so float noise cannot flip the pound. */
+export function roundPounds(n: number): number {
+  const sign = n < 0 ? -1 : 1
+  const pennies = Math.round(Math.abs(n) * 100)
+  return sign * Math.round(pennies / 100)
+}
+
+const gbpWhole = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
+
+/** Shared whole-pound display. The same amount always reads the same on every screen. */
+export const fmt = (n: number) => gbpWhole.format(roundPounds(n))
+
 /** Display budget costs and funding in whole pounds, rounding the amount up.
  * Normalize to pennies first so floating-point noise cannot add an extra pound.
  * This is display-only: stored amounts and calculations retain their precision.
@@ -454,6 +469,18 @@ export const fmt = (n: number) =>
 export const fmtBudget = (n: number) => {
   const pounds = Math.ceil(Math.round(Math.abs(n) * 100) / 100)
   return fmt(n < 0 ? -pounds : pounds)
+}
+
+/** Round each displayed figure first so a shown difference matches the shown parts. */
+export function displayedNet(minuend: number, subtrahend: number): number {
+  return roundPounds(minuend) - roundPounds(subtrahend)
+}
+
+/** Whole-pound shares that add up to the displayed total. */
+export function displayedShares(total: number, first: number, second: number) {
+  const shownTotal = roundPounds(total)
+  const shownFirst = roundPounds(first)
+  return { total: shownTotal, first: shownFirst, second: shownTotal - shownFirst }
 }
 export type TabFilter = 'ALL' | 'NIAMH' | 'RUPERT' | 'JOINT' | `property:${string}`
 

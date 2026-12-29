@@ -35,8 +35,8 @@ export function Trend({ points, seriesKey, color, compact = false, label }: { po
         <AreaChart data={points} margin={{ top: 12, right: 12, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.2} /><stop offset="100%" stopColor={color} stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
-          <XAxis dataKey="month" axisLine={false} tickLine={false} minTickGap={24} tick={{ fontSize: 10, fill: 'var(--muted)' }} />
-          <YAxis width={54} axisLine={false} tickLine={false} tickCount={compact ? 3 : 5} domain={focusedDomain} tickFormatter={axisMoney} tick={{ fontSize: 10, fill: 'var(--muted)' }} />
+          <XAxis dataKey="month" axisLine={false} tickLine={false} minTickGap={24} tick={{ fontSize: 12, fill: 'var(--muted)' }} />
+          <YAxis width={54} axisLine={false} tickLine={false} tickCount={compact ? 3 : 5} domain={focusedDomain} tickFormatter={axisMoney} tick={{ fontSize: 12, fill: 'var(--muted)' }} />
           <Tooltip content={<ValueTooltip />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} />
           <Area type="linear" dataKey={seriesKey} stroke={color} strokeWidth={2.5} fill={`url(#${gradient})`} connectNulls={false} dot={{ r: 3, fill: 'var(--panel)', strokeWidth: 2 }} activeDot={{ r: 5, stroke: 'var(--panel)', strokeWidth: 2 }} isAnimationActive={false} />
         </AreaChart>

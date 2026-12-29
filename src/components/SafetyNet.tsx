@@ -69,8 +69,12 @@ export default function SafetyNet({ budget, plan, onOpenWealth, onOpenBudget }: 
             <p className="life-note mt-1 mb-0">All bills currently count as essential. Open “Review essential costs” below to change this.</p>}
         </> : <p className="life-note">{cash == null ? 'Add cash, savings or a cash ISA in Wealth to estimate your cover.' : 'Choose the bills you’d keep paying if your income stopped.'}</p>}
       </div>
-      {cash == null && onOpenWealth && <button onClick={onOpenWealth} className="underline min-h-[44px]">Open Wealth</button>}
-      {!normal.hasCosts && onOpenBudget && <button onClick={onOpenBudget} className="underline min-h-[44px]">Add costs in Budget</button>}
+      {(cash == null && onOpenWealth) || (!normal.hasCosts && onOpenBudget) ? (
+        <div className="flex flex-wrap items-center gap-x-3">
+          {cash == null && onOpenWealth && <button onClick={onOpenWealth} className="underline min-h-[44px]">Open Wealth</button>}
+          {!normal.hasCosts && onOpenBudget && <button onClick={onOpenBudget} className="underline min-h-[44px]">Add costs in Budget</button>}
+        </div>
+      ) : null}
     </div>
     {essentials.months != null && <div className="mx-5 mt-2 mb-4" aria-hidden="true">
       <div className="relative">

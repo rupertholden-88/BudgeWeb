@@ -43,13 +43,13 @@ function ClearBy({ debt, onUse }: { debt: Debt; onUse: (payment: number) => void
       {plan && (
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <div className="text-[17px] font-semibold text-ink tabular-nums">Pay {fmt(plan.payment)} a month</div>
+            <div className="text-lead font-semibold text-ink tabular-nums">Pay {fmt(plan.payment)} a month</div>
             <div className="text-label text-muted">
               Clear by {monthLabel(months)}{plan.interest >= 1 ? ` · ${fmt(plan.interest)} interest` : ' · no interest'}
             </div>
           </div>
           {plan.payment !== Math.round(debt.monthlyPayment) && (
-            <button onClick={() => onUse(plan.payment)} className="shrink-0 px-3.5 min-h-[44px] rounded-xl bg-fill text-[15px] font-semibold cursor-pointer">
+            <button onClick={() => onUse(plan.payment)} className="shrink-0 px-3.5 min-h-[44px] rounded-xl bg-fill text-body font-semibold cursor-pointer">
               Use this
             </button>
           )}
@@ -79,7 +79,7 @@ function CombineWith({ debt, others, onCombine }: { debt: Debt; others: Debt[]; 
   const rates = [debt, ...chosen].map(d => Number(d.interestRate) || 0)
   const autoRate = Math.max(...rates)
   if (!open) return (
-    <button onClick={() => setOpen(true)} className="flex items-center gap-2 min-h-[44px] text-[15px] font-semibold text-ink cursor-pointer">
+    <button onClick={() => setOpen(true)} className="flex items-center gap-2 min-h-[44px] text-body font-semibold text-ink cursor-pointer">
       <Merge size={16} aria-hidden="true" /> Combine with another debt
     </button>
   )
@@ -105,7 +105,7 @@ function CombineWith({ debt, others, onCombine }: { debt: Debt; others: Debt[]; 
         <div className="text-caption text-muted mb-1.5">Combine {debt.label} with</div>
         <div className="flex flex-col">
           {others.map(o => (
-            <label key={o.id} className="flex items-center gap-3 min-h-[44px] cursor-pointer text-[15px]">
+            <label key={o.id} className="flex items-center gap-3 min-h-[44px] cursor-pointer text-body">
               <input type="checkbox" className="w-5 h-5 shrink-0" checked={picked.has(o.id)} onChange={e => { const n = new Set(picked); if (e.target.checked) n.add(o.id); else n.delete(o.id); setPicked(n) }} />
               <span className="flex-1 min-w-0 truncate">{o.label}</span>
               <span className="tabular-nums text-muted shrink-0">{fmt(o.currentBalance)}</span>
@@ -128,10 +128,10 @@ function CombineWith({ debt, others, onCombine }: { debt: Debt; others: Debt[]; 
         Payments add up to {fmt(sum('monthlyPayment'))} a month. Set the balance from your latest statement, as it may include other spending and interest.
       </p>
       <div className="flex gap-2">
-        <button onClick={combine} disabled={chosen.length === 0} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[44px] text-[15px] font-semibold cursor-pointer disabled:opacity-40">
+        <button onClick={combine} disabled={chosen.length === 0} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[44px] text-body font-semibold cursor-pointer disabled:opacity-40">
           Combine {chosen.length + 1} into one
         </button>
-        <button onClick={() => setOpen(false)} className="px-4 bg-fill rounded-xl min-h-[44px] text-[15px] cursor-pointer">Cancel</button>
+        <button onClick={() => setOpen(false)} className="px-4 bg-fill rounded-xl min-h-[44px] text-body cursor-pointer">Cancel</button>
       </div>
     </div>
   )
@@ -175,7 +175,7 @@ function DebtCard({ debt, ownerName, properties, onUpdate, onDelete, others, onC
                 onBlur={commitLabel}
                 onTouchStart={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}
                 aria-label="Debt name"
-                className={`${inputClass} w-full min-w-0 font-semibold text-[17px]`}
+                className={`${inputClass} w-full min-w-0 font-semibold text-lead`}
                 autoFocus
               />
             ) : (
@@ -209,7 +209,7 @@ function DebtCard({ debt, ownerName, properties, onUpdate, onDelete, others, onC
         </div>
 
         {debt.type === 'MORTGAGE' && onOpenMortgage && <button onClick={() => onOpenMortgage(debt.id)} className="w-full px-3 py-3 min-h-[48px] border-t border-line flex justify-between items-center gap-3 text-left cursor-pointer">
-          <span><span className="block text-[15px] font-semibold">Mortgage planner</span><span className="block text-caption text-muted">{debt.mortgage?.dealEnds ? `Deal ends ${new Date(debt.mortgage.dealEnds + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Deal details, renewal and rate scenarios'}</span></span>
+          <span><span className="block text-body font-semibold">Mortgage planner</span><span className="block text-caption text-muted">{debt.mortgage?.dealEnds ? `Deal ends ${new Date(debt.mortgage.dealEnds + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Deal details, renewal and rate scenarios'}</span></span>
           <span className="text-muted" aria-hidden="true">→</span>
         </button>}
 
@@ -233,7 +233,7 @@ function DebtCard({ debt, ownerName, properties, onUpdate, onDelete, others, onC
                 ))}
               </div>
               <div className="flex items-center gap-3 mt-2">
-                <label className="flex items-center gap-2 text-[15px] cursor-pointer min-h-[44px] shrink-0">
+                <label className="flex items-center gap-2 text-body cursor-pointer min-h-[44px] shrink-0">
                   <input type="checkbox" className="w-5 h-5" checked={debt.isZeroPercent} onChange={e => onUpdate(debt.id, { isZeroPercent: e.target.checked })} />
                   0% deal
                 </label>
@@ -290,7 +290,7 @@ function DebtCard({ debt, ownerName, properties, onUpdate, onDelete, others, onC
                     onChange={e => onUpdate(debt.id, { sharedContribution: e.target.checked || undefined })}
                     className="mt-0.5 shrink-0 w-5 h-5"
                   />
-                  <span className="text-[15px] text-ink leading-snug">
+                  <span className="text-body text-ink leading-snug">
                     {ownerName} pays this, but it&apos;s for the household
                     <span className="block text-caption text-muted mt-0.5">Counts the repayment towards their share of household costs on Fair Share.</span>
                   </span>
@@ -347,7 +347,7 @@ export default function DebtsScreen({ budget, onOpenMortgage }: { budget: Budget
         </div>
       )}
 
-      {([['MORTGAGE', 'Mortgages'], ['OTHER', 'Other borrowing']] as const).map(([group, title]) => {
+      {data.debts.length > 0 && ([['MORTGAGE', 'Mortgages'], ['OTHER', 'Other borrowing']] as const).map(([group, title]) => {
         const debts = data.debts.filter(debt => group === 'MORTGAGE' ? debt.type === 'MORTGAGE' : debt.type !== 'MORTGAGE')
         return <section key={group} className="mb-5" aria-label={title}>
           <div className="flex items-center justify-between gap-3 mb-2"><h3 className="text-[19px] font-semibold m-0">{title}</h3><button onClick={() => startAdding(group === 'MORTGAGE' ? 'MORTGAGE' : 'CREDIT_CARD')} className="text-label text-ink-2 min-h-[44px] flex items-center gap-1.5 cursor-pointer"><Plus size={16} /> {group === 'MORTGAGE' ? 'Add mortgage' : 'Add debt'}</button></div>
@@ -360,7 +360,15 @@ export default function DebtsScreen({ budget, onOpenMortgage }: { budget: Budget
       })}
 
       {data.debts.length === 0 && !adding && (
-        <div className="text-center text-muted mt-8 text-sm">No debts added yet.</div>
+        <div className="text-center mt-8">
+          <p className="text-muted text-sm mt-0 mb-4">No debts added yet. Add a mortgage, loan or card to track balances and payments.</p>
+          <button
+            onClick={() => startAdding('CREDIT_CARD')}
+            className="inline-flex items-center justify-center gap-2 min-h-[52px] px-5 border-2 border-dashed border-line-2 rounded-xl text-ink-2 text-body cursor-pointer bg-transparent"
+          >
+            <Plus size={14} /> Add debt
+          </button>
+        </div>
       )}
 
       {adding ? (
@@ -385,18 +393,18 @@ export default function DebtsScreen({ budget, onOpenMortgage }: { budget: Budget
             </select>
           </div>
           <div className="flex gap-2">
-            <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px] font-semibold">Add debt</button>
-            <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px]">Cancel</button>
+            <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-body font-semibold">Add debt</button>
+            <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-body">Cancel</button>
           </div>
         </div>
-      ) : (
+      ) : data.debts.length > 0 ? (
         <button
           onClick={() => startAdding('CREDIT_CARD')}
-          className="flex items-center justify-center gap-2 mt-3 w-full min-h-[52px] border-2 border-dashed border-line-2 rounded-xl text-ink-2 text-[15px] cursor-pointer bg-transparent"
+          className="flex items-center justify-center gap-2 mt-3 w-full min-h-[52px] border-2 border-dashed border-line-2 rounded-xl text-ink-2 text-body cursor-pointer bg-transparent"
         >
           <Plus size={14} /> Add debt
         </button>
-      )}
+      ) : null}
 
       {data.debts.length > 0 && (
         <p className="text-caption text-muted text-center mt-5 mb-1 select-none">Tap a name to edit · open a debt for details and delete</p>

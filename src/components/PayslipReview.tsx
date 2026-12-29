@@ -9,6 +9,7 @@ import { payslipPayMonth } from '@/lib/childcareIncome'
 import { enrichPayslipTaxMeta, readPayslipImport } from '@/lib/readPayslipImport'
 import { availablePayModel, type LocalModel, readPayLines, readWithLocalAI } from '@/lib/localPayslip'
 import { effectiveBonusesByMonth, periodTaxablePay, summarizePayslips } from '@/lib/payslipHistory'
+import { plural } from '@/lib/models'
 
 type Props = {
   history: Payslip[]
@@ -21,7 +22,7 @@ type Props = {
   onApplyAmount?: (amount: number) => void
 }
 
-const slipCount = (n: number) => `${n} ${n === 1 ? 'payslip' : 'payslips'}`
+const slipCount = (n: number) => plural(n, 'payslip')
 const folderInput: Record<string, string> = { webkitdirectory: '', directory: '' }
 const button = 'min-h-[44px] px-3.5 rounded-xl bg-fill font-semibold cursor-pointer disabled:opacity-50'
 const gbp = (n?: number | null) => n == null ? '—' : n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' })
@@ -271,7 +272,7 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
     }}
   />
 
-  return <div className="mt-3 space-y-4 text-[15px]">
+  return <div className="mt-3 space-y-4 text-body">
     {message && <p role="status" className="text-label text-muted m-0">{message}</p>}
     {pdf && <div className="text-label flex flex-wrap items-center justify-between gap-2 bg-fill rounded-xl px-3 py-2">
       <span className="min-w-0 break-all font-medium" aria-live="polite">{filePath(pdf)}</span>
@@ -381,14 +382,14 @@ function Review({ history, income, currentAmount, onSave, onSaveBatch, onDelete,
           <div className="rounded-xl bg-panel p-2.5">
             <dt className="text-caption text-muted">Average take-home</dt>
             <dd className="m-0 mt-0.5 font-semibold num">{gbp(summary.averageNet)}</dd>
-            <dd className="m-0 text-caption text-muted">across {summary.count} {summary.count === 1 ? 'month' : 'months'}</dd>
+            <dd className="m-0 text-caption text-muted">across {plural(summary.count, 'month')}</dd>
           </div>
           <div className="rounded-xl bg-panel p-2.5">
             <dt className="text-caption text-muted">Bonuses &amp; extra pay</dt>
             <dd className="m-0 mt-0.5 font-semibold num">{summary.bonusesInferred && summary.totalBonuses > 0 ? `~${gbp(summary.totalBonuses)}` : gbp(summary.totalBonuses)}</dd>
             <dd className="m-0 text-caption text-muted">
               {summary.bonusMonths > 0
-                ? `in ${summary.bonusMonths} ${summary.bonusMonths === 1 ? 'month' : 'months'}${summary.bonusesInferred ? ' · est. from spikes' : ''}`
+                ? `in ${plural(summary.bonusMonths, 'month')}${summary.bonusesInferred ? ' · est. from spikes' : ''}`
                 : 'none recorded'}
             </dd>
           </div>

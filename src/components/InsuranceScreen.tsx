@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Plus, Home, Trees, CarFront, UsersRound, Shield, ShieldCheck, ShieldAlert, ShieldPlus,
   CalendarClock, Check, Clock, AlertTriangle, FileText, FileUp, X, Repeat, CircleCheck, CircleDashed, Loader2, Camera,
 } from 'lucide-react'
-import { Owner, fmt, PolicyDetails } from '@/lib/models'
+import { Owner, fmt, plural, PolicyDetails } from '@/lib/models'
 import {
   insurancePolicies, insuranceGaps, assetOf, statusOf, KIND_LABELS, ALL_KINDS, HOME_KINDS, PEOPLE_KINDS,
   type Policy, type PolicyStatus, type InsuranceGap, type InsuranceKind,
@@ -109,9 +109,9 @@ function Chip({ children, off }: { children: React.ReactNode; off?: boolean }) {
 function renewText(p: Policy) {
   if (p.coverTo) return `Cover to ${new Date(p.coverTo).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`
   if (!p.renewalDate) return 'Add the renewal date'
-  if (p.days! < 0) return `Ended ${fmtDay(p.renewalDate)} · ${-p.days!} ${p.days === -1 ? 'day' : 'days'} ago`
+  if (p.days! < 0) return `Ended ${fmtDay(p.renewalDate)} · ${plural(-p.days!, 'day')} ago`
   if (p.days === 0) return 'Renews today'
-  return `Renews ${fmtDay(p.renewalDate)} · ${p.days} ${p.days === 1 ? 'day' : 'days'}`
+  return `Renews ${fmtDay(p.renewalDate)} · ${plural(p.days!, 'day')}`
 }
 
 /** A few words for what a policy covers, from its details. */
@@ -142,7 +142,7 @@ function PolicyRow({ p, showTitle, onOpen, ownerName }: { p: Policy; showTitle: 
       <button onClick={onOpen} className="w-full text-left px-4 pt-3 pb-3 cursor-pointer min-h-[56px]">
         <span className="flex items-start gap-3">
           <span className="flex-1 min-w-0">
-            {showTitle && <span className="block text-[15px] font-semibold text-ink truncate">{p.label}</span>}
+            {showTitle && <span className="block text-body font-semibold text-ink truncate">{p.label}</span>}
             <span className="block text-label text-muted truncate">{insurerLine || 'Add the insurer'} · {ownerName(p.owner)} pays</span>
           </span>
           <span className="text-right shrink-0">
@@ -173,8 +173,8 @@ function GapBlock({ g, onAdd, bodyOnly }: { g: InsuranceGap; onAdd: () => void; 
   return (
     <button onClick={onAdd} className="w-full text-left flex items-start gap-3 px-4 py-3 border-t border-dashed border-line-2 first:border-t-0 cursor-pointer min-h-[56px]">
       <span className="flex-1 min-w-0">
-        {!bodyOnly && <span className="block text-[15px] font-semibold text-ink">{g.title}</span>}
-        <span className={`block leading-snug ${bodyOnly ? 'text-[15px] text-ink-2' : 'text-label text-muted'}`}>{g.body}</span>
+        {!bodyOnly && <span className="block text-body font-semibold text-ink">{g.title}</span>}
+        <span className={`block leading-snug ${bodyOnly ? 'text-body text-ink-2' : 'text-label text-muted'}`}>{g.body}</span>
       </span>
       {g.severity === 'gap'
         ? <span className="flex items-center gap-1 text-label font-semibold text-ink shrink-0 min-h-[32px]"><Plus size={14} aria-hidden="true" /> Add</span>
@@ -200,7 +200,7 @@ function AssetCard({ tile, title, titleExtra, sub, subAction, policies, gaps, on
         <Tile kind={policies.length === 0 ? 'gap' : tile} status={worst === 'undated' ? undefined : worst} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[17px] font-semibold text-ink">{title}</span>
+            <span className="text-lead font-semibold text-ink">{title}</span>
             {titleExtra}
           </div>
           {(sub || subAction) && (
@@ -260,14 +260,14 @@ function HomePicker({ value, onChange, budget, suggestion, owner }: {
         aria-label="New home's name" placeholder="Name the home, e.g. Bickley" className={`${inputClass} w-full`}
       />
       {props.length > 0 && (
-        <label className="flex items-center gap-2.5 min-h-[44px] text-[15px] cursor-pointer">
+        <label className="flex items-center gap-2.5 min-h-[44px] text-body cursor-pointer">
           <input type="checkbox" checked={main} onChange={e => setMain(e.target.checked)} className="w-5 h-5 accent-[var(--ink)]" />
           It&apos;s our main home
         </label>
       )}
       <div className="flex gap-2">
-        <button onClick={add} disabled={!name.trim()} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[44px] text-[15px] font-semibold cursor-pointer disabled:opacity-40">Add home</button>
-        {props.length > 0 && <button onClick={() => setAdding(false)} className="px-4 bg-fill rounded-xl min-h-[44px] text-[15px] cursor-pointer">Cancel</button>}
+        <button onClick={add} disabled={!name.trim()} className="flex-1 bg-ink text-on-ink rounded-xl min-h-[44px] text-body font-semibold cursor-pointer disabled:opacity-40">Add home</button>
+        {props.length > 0 && <button onClick={() => setAdding(false)} className="px-4 bg-fill rounded-xl min-h-[44px] text-body cursor-pointer">Cancel</button>}
       </div>
       <span className="text-caption text-muted">Add its value and mortgage on Wealth later.</span>
     </div>
@@ -395,7 +395,7 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
       </p>
 
       <div className="py-3 border-t border-line">
-        <div className="text-[15px] text-ink mb-2">Who pays</div>
+        <div className="text-body text-ink mb-2">Who pays</div>
         <div className="seg" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="group" aria-label="Who pays">
           {(['JOINT', 'NIAMH', 'RUPERT'] as const).map(o => (
             <button key={o} aria-pressed={owner === o} onClick={() => { setOwner(o); setOwnerTouched(true) }}><OwnerDot owner={o} label={ownerName(o)} /><span className="lbl">{ownerName(o)}</span></button>
@@ -437,7 +437,7 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
 
       {isHome && (
         <div className={field}>
-          <div className="col-span-2 text-[15px] font-semibold text-ink">What&apos;s covered</div>
+          <div className="col-span-2 text-body font-semibold text-ink">What&apos;s covered</div>
           <F label="Buildings £">{num(home.buildingsSum, v => setHome({ buildingsSum: v }), 'Buildings sum insured', home.buildingsUnlimited ? 'Unlimited' : '')}</F>
           <F label="Contents £">{num(home.contentsSum, v => setHome({ contentsSum: v }), 'Contents sum insured', home.contentsUnlimited ? 'Unlimited' : '')}</F>
           <F label="Compulsory excess £">{num(home.excessCompulsory, v => setHome({ excessCompulsory: v }), 'Compulsory excess')}</F>
@@ -458,7 +458,7 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
 
       {isCar && (
         <div className={field}>
-          <div className="col-span-2 text-[15px] font-semibold text-ink">The car</div>
+          <div className="col-span-2 text-body font-semibold text-ink">The car</div>
           <F label="Registration">{text(car.reg, v => setCar({ reg: v.toUpperCase() || undefined }), 'Registration', 'AB21 CDE')}</F>
           <F label="Make and model">{text(car.makeModel, v => setCar({ makeModel: v || undefined }), 'Make and model', 'e.g. Ford Fiesta')}</F>
           <F label="Cover" full>
@@ -485,7 +485,7 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
 
       {isPeople && (
         <div className={field}>
-          <div className="col-span-2 text-[15px] font-semibold text-ink">Who&apos;s covered</div>
+          <div className="col-span-2 text-body font-semibold text-ink">Who&apos;s covered</div>
           <F label="Lives covered" full>{text(life.livesCovered, v => setLife({ livesCovered: v || undefined }), 'Lives covered', 'e.g. Niamh and Rupert')}</F>
           <F label={kind === 'income' ? 'Benefit £/mo' : 'Pays out £'}>{num(life.sumAssured, v => setLife({ sumAssured: v }), 'Cover amount')}</F>
           <F label="Cover ends">
@@ -510,7 +510,7 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
 
       {existing && (d.readFrom?.length ?? 0) > 0 && (
         <div className="py-3 border-t border-line">
-          <div className="text-[15px] font-semibold text-ink mb-1.5">Read from</div>
+          <div className="text-body font-semibold text-ink mb-1.5">Read from</div>
           {d.readFrom!.map((r, i) => (
             <div key={i} className="flex items-center gap-2 text-label text-muted min-h-[28px]"><FileText size={14} aria-hidden="true" />{r.name} · read {fmtDay(r.readAt)}</div>
           ))}
@@ -524,10 +524,10 @@ function PolicySheet({ mode, budget, onClose, onUpload, ownerName }: {
         </button>
         {existing && (
           <div className="flex items-center justify-between gap-3">
-            <button onClick={() => onUpload(existing.id)} className="flex items-center gap-2 min-h-[44px] text-[15px] font-medium text-ink-2 cursor-pointer">
+            <button onClick={() => onUpload(existing.id)} className="flex items-center gap-2 min-h-[44px] text-body font-medium text-ink-2 cursor-pointer">
               <FileUp size={16} aria-hidden="true" /> Upload new documents
             </button>
-            <button onClick={() => setConfirmRemove(true)} className="min-h-[44px] text-[15px] font-medium text-ink-2 underline underline-offset-2 cursor-pointer">No longer needed</button>
+            <button onClick={() => setConfirmRemove(true)} className="min-h-[44px] text-body font-medium text-ink-2 underline underline-offset-2 cursor-pointer">No longer needed</button>
           </div>
         )}
       </div>
@@ -730,27 +730,27 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
         keyLoading ? <p className="text-body text-muted">Checking…</p>
         : !user || !hasKey ? (
           <div className="py-2">
-            <p className="text-[15px] text-ink mt-0">Reading documents uses your Anthropic API key. {user ? 'Add one in Settings.' : 'Sign in, then add one in Settings.'}</p>
+            <p className="text-body text-ink mt-0">Reading documents uses your Anthropic API key. {user ? 'Add one in Settings.' : 'Sign in, then add one in Settings.'}</p>
             <p className="text-label text-muted">You can still add a policy by hand.</p>
             {onOpenSettings && <button onClick={() => { onClose(); onOpenSettings() }} className="w-full mt-2 bg-ink text-on-ink rounded-xl min-h-[52px] text-[16px] font-semibold cursor-pointer">Open Settings</button>}
           </div>
         ) : (
           <>
-            <p className="text-[15px] text-muted mt-1 mb-3">Upload your policy schedule, renewal letter or certificate. Budge reads it and fills in the policy for you to check.</p>
+            <p className="text-body text-muted mt-1 mb-3">Upload your policy schedule, renewal letter or certificate. Budge reads it and fills in the policy for you to check.</p>
             <label className="flex flex-col items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-line-2 bg-panel min-h-[150px] px-4 py-5 text-center cursor-pointer">
               <FileUp size={28} className="text-ink-2" aria-hidden="true" />
               <span className="text-[16px] font-semibold text-ink">Choose PDFs or photos</span>
               <span className="text-label text-muted">Up to 6 files · PDF, JPG or PNG</span>
               <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
             </label>
-            <label className="mt-2 flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-fill text-[15px] font-medium cursor-pointer">
+            <label className="mt-2 flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-fill text-body font-medium cursor-pointer">
               <Camera size={18} aria-hidden="true" /> Take a photo
               <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
             </label>
             {files.length > 0 && (
               <ul className="mt-3 mb-0 p-0 list-none">
                 {files.map((f, i) => (
-                  <li key={i} className="flex items-center gap-2 min-h-[44px] border-t border-line text-[15px]">
+                  <li key={i} className="flex items-center gap-2 min-h-[44px] border-t border-line text-body">
                     <FileText size={16} className="text-muted shrink-0" aria-hidden="true" />
                     <span className="flex-1 min-w-0 truncate">{f.name}</span>
                     <button onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`} className="w-[44px] h-[44px] -mr-3 grid place-items-center text-muted cursor-pointer"><X size={16} /></button>
@@ -772,12 +772,12 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
       {state.step === 'reading' && (
         <div className="py-6 text-center" role="status" aria-live="polite">
           <Loader2 size={28} className="mx-auto text-ink-2 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-          <p className="text-[17px] font-semibold text-ink mt-3 mb-1">Reading your documents</p>
+          <p className="text-lead font-semibold text-ink mt-3 mb-1">Reading your documents</p>
           <p className="text-label text-muted m-0">
             {state.done < state.total ? `Preparing ${files[state.done]?.name ?? ''} · ${state.done + 1} of ${state.total}` : `Reading ${state.total > 1 ? `${state.total} documents` : files[0]?.name}…`}
           </p>
           <p className="text-caption text-muted mt-3">Keep this open. Usually under a minute.</p>
-          <button onClick={() => abort.current?.abort()} className="mt-2 min-h-[44px] px-5 rounded-xl bg-fill text-[15px] cursor-pointer">Cancel</button>
+          <button onClick={() => abort.current?.abort()} className="mt-2 min-h-[44px] px-5 rounded-xl bg-fill text-body cursor-pointer">Cancel</button>
         </div>
       )}
 
@@ -785,7 +785,7 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
         <div className="py-3">
           <div className="flex items-start gap-2.5 rounded-xl bg-neg-tint p-3.5">
             <AlertTriangle size={18} className="text-neg shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="text-[15px] text-ink m-0">{state.message}</p>
+            <p className="text-body text-ink m-0">{state.message}</p>
           </div>
           {state.costUsd != null && state.costUsd > 0 && <p className="text-caption text-muted mt-2">That attempt cost about {Math.max(1, Math.round(state.costUsd * USD_TO_GBP * 100))}p.</p>}
           {state.settings && onOpenSettings
@@ -813,12 +813,12 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
         const shown = result.fields.filter(f => f.key !== 'postcode' && f.key !== 'address')
         return (
           <>
-            <p className="text-[15px] text-muted mt-0 mb-3">{result.fields.length} details from {files.length > 1 ? `${files.length} documents` : 'your document'}. Tap any to change it.</p>
+            <p className="text-body text-muted mt-0 mb-3">{result.fields.length} details from {files.length > 1 ? `${files.length} documents` : 'your document'}. Tap any to change it.</p>
             <section className="panel p-4">
               <div className="flex items-center gap-3">
                 <Tile kind={tile} status="covered" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[17px] font-semibold text-ink">{existing?.label ?? (read.kind === 'car' ? (edited.details.car?.makeModel ?? 'Car') : KIND_LABELS[read.kind])}</div>
+                  <div className="text-lead font-semibold text-ink">{existing?.label ?? (read.kind === 'car' ? (edited.details.car?.makeModel ?? 'Car') : KIND_LABELS[read.kind])}</div>
                   <div className="text-label text-muted flex items-center gap-2 flex-wrap">
                     {matchReason ?? (existing ? 'Updating this policy' : 'A new policy')}
                     {edited.details.car?.reg && <Plate reg={edited.details.car.reg} />}
@@ -830,7 +830,7 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
                   <div>
                     <div className="text-label text-muted">{existing ? 'New price' : 'Price'}</div>
                     <div className="figure text-[34px] leading-none font-bold tracking-[-0.02em] mt-1 num whitespace-nowrap">
-                      <span className="cur">£</span>{newMonthly.toFixed(2)}<span className="text-[15px] font-medium text-muted tracking-normal ml-1.5">a month</span>
+                      <span className="cur">£</span>{newMonthly.toFixed(2)}<span className="text-body font-medium text-muted tracking-normal ml-1.5">a month</span>
                     </div>
                   </div>
                   {lastYear != null && yearly != null && Math.abs(yearly - lastYear) >= 1 && (
@@ -903,7 +903,7 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
                 <CircleDashed size={18} className="text-faint shrink-0" aria-hidden="true" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-caption text-muted">{FIELD_LABELS[k]}</span>
-                  <span className="block text-[15px] text-muted">Not in these documents</span>
+                  <span className="block text-body text-muted">Not in these documents</span>
                 </span>
               </div>
             ))}
@@ -920,7 +920,7 @@ function UploadSheet({ budget, targetId, onClose, onSaved, ownerName, onOpenSett
               </SheetRow>
             )}
             <p className="text-caption text-muted mt-1 mb-0">Read for about {Math.max(1, Math.round(state.costUsd * USD_TO_GBP * 100))}p. Nothing is saved until you do.</p>
-            {problems.length > 0 && <p className="text-label text-neg text-center mt-3 mb-0">Fix {problems.length === 1 ? 'the highlighted detail' : `${problems.length} highlighted details`} to save.</p>}
+            {problems.length > 0 && <p className="text-label text-neg text-center mt-3 mb-0">Fix {problems.length === 1 ? 'the highlighted detail' : `${plural(problems.length, 'highlighted detail')}`} to save.</p>}
             <button onClick={save} disabled={problems.length > 0 || (isHome && !propertyId)} className="w-full mt-3 bg-ink text-on-ink rounded-xl min-h-[52px] text-[16px] font-semibold cursor-pointer flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-default">
               <Check size={18} aria-hidden="true" /> Save policy
             </button>
@@ -992,24 +992,24 @@ export default function InsuranceScreen({ budget, backLabel, onBack, focusPolicy
       {sheet && <PolicySheet key={JSON.stringify(sheet)} mode={sheet} budget={budget} onClose={() => setSheet(null)} onUpload={id => { setSheet(null); setUpload({ targetId: id }) }} ownerName={ownerName} />}
       {upload && <UploadSheet budget={budget} targetId={upload.targetId} onClose={() => setUpload(null)} onSaved={m => onToast?.(m)} ownerName={ownerName} onOpenSettings={onOpenSettings} />}
 
-      <button onClick={onBack} aria-label={`Back to ${backLabel}`} className="flex items-center gap-1 min-h-[44px] -ml-1.5 text-[15px] text-ink-2 cursor-pointer"><ChevronLeft size={18} aria-hidden="true" /> {backLabel}</button>
+      <button onClick={onBack} aria-label={`Back to ${backLabel}`} className="flex items-center gap-1 min-h-[44px] -ml-1.5 text-body text-ink-2 cursor-pointer"><ChevronLeft size={18} aria-hidden="true" /> {backLabel}</button>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[30px] leading-[36px] font-semibold tracking-[-0.02em] m-0">Insurance</h1>
-        <button onClick={() => setSheet({ type: 'new' })} className="flex items-center gap-1.5 min-h-[44px] px-2 -mr-2 text-[15px] font-semibold text-ink cursor-pointer"><Plus size={18} aria-hidden="true" /> Add</button>
+        <button onClick={() => setSheet({ type: 'new' })} className="flex items-center gap-1.5 min-h-[44px] px-2 -mr-2 text-body font-semibold text-ink cursor-pointer"><Plus size={18} aria-hidden="true" /> Add</button>
       </div>
 
       {lapsed.map(p => (
         <section key={p.id} className="mt-3 rounded-[18px] bg-neg-tint overflow-hidden" aria-label={`${p.label} has lapsed`}>
           <div className="flex items-start gap-3 px-4 py-3">
             <AlertTriangle size={20} className="text-neg shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="m-0 text-[15px] text-ink">
+            <p className="m-0 text-body text-ink">
               <b>{p.provider ?? p.label}</b> cover ended {-(p.days ?? 0)} {p.days === -1 ? 'day' : 'days'} ago.{' '}
               {p.kind === 'car' ? 'If it hasn’t been renewed, the car can’t legally be driven.' : 'If it’s been renewed, update the date.'}
             </p>
           </div>
           <div className="grid grid-cols-2 border-t border-[color-mix(in_srgb,var(--neg)_18%,transparent)]">
-            <button onClick={() => setSheet({ type: 'renew', id: p.id })} className="min-h-[48px] text-[15px] font-semibold text-ink cursor-pointer flex items-center justify-center gap-1.5"><Check size={16} aria-hidden="true" /> Mark renewed</button>
-            <button onClick={() => setUpload({ targetId: p.id })} className="min-h-[48px] text-[15px] font-semibold text-ink cursor-pointer flex items-center justify-center gap-1.5 border-l border-[color-mix(in_srgb,var(--neg)_18%,transparent)]"><FileUp size={16} aria-hidden="true" /> Upload renewal</button>
+            <button onClick={() => setSheet({ type: 'renew', id: p.id })} className="min-h-[48px] text-body font-semibold text-ink cursor-pointer flex items-center justify-center gap-1.5"><Check size={16} aria-hidden="true" /> Mark renewed</button>
+            <button onClick={() => setUpload({ targetId: p.id })} className="min-h-[48px] text-body font-semibold text-ink cursor-pointer flex items-center justify-center gap-1.5 border-l border-[color-mix(in_srgb,var(--neg)_18%,transparent)]"><FileUp size={16} aria-hidden="true" /> Upload renewal</button>
           </div>
         </section>
       ))}
@@ -1019,10 +1019,10 @@ export default function InsuranceScreen({ budget, backLabel, onBack, focusPolicy
           <section className="panel hero p-5 mt-3.5" aria-label="Insurance this year">
             <div className="flex items-center justify-between gap-2">
               <span className="text-label font-medium text-muted">Insurance this year</span>
-              <span className="pill">{policies.length} {policies.length === 1 ? 'policy' : 'policies'}</span>
+              <span className="pill">{plural(policies.length, 'policy', 'policies')}</span>
             </div>
             <div className="figure mt-2 flex items-baseline gap-2 text-[44px] leading-none font-bold tracking-[-0.02em] text-ink num">
-              <span><span className="cur">£</span>{Math.round(yearly).toLocaleString('en-GB')}</span><span className="text-[17px] font-medium tracking-normal text-muted">a year</span>
+              <span><span className="cur">£</span>{Math.round(yearly).toLocaleString('en-GB')}</span><span className="text-lead font-medium tracking-normal text-muted">a year</span>
             </div>
             <p className="text-label text-muted mt-2 mb-0 num [text-wrap:pretty]">{fmt(monthly)} a month{next ? ` · next renewal ${assetName(next)}, ${fmtDay(next.renewalDate!)}` : ''}</p>
             {(policies.length > 0 || counts.gap > 0) && (

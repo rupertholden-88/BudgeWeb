@@ -367,7 +367,7 @@ export function DeleteAction({ label, onClick }: { label: string; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 bg-transparent border-0 cursor-pointer text-negative text-[15px] font-medium min-h-[44px] px-0"
+      className="flex items-center gap-1.5 bg-transparent border-0 cursor-pointer text-negative text-body font-medium min-h-[44px] px-0"
     >
       <Trash2 size={13} /> {label}
     </button>

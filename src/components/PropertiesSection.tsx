@@ -3,7 +3,7 @@ import PropertyPicture from './PropertyPicture'
 import { insurancePolicies } from '@/lib/insurance'
 
 import { useState, useEffect, useRef } from 'react'
-import { itemAmountForMonth, Owner, Fuel, EnergyTariff, TariffOption, fmt, fmtBudget, propertySummaries, tariffAnnualCost, quotedAnnualCost, exitFeeFreeFrom, daysUntil, ENERGY_VAT } from '@/lib/models'
+import { itemAmountForMonth, Owner, Fuel, EnergyTariff, TariffOption, fmt, fmtBudget, plural, propertySummaries, tariffAnnualCost, quotedAnnualCost, exitFeeFreeFrom, daysUntil, ENERGY_VAT } from '@/lib/models'
 import type { TariffSearchRequest } from '@/app/api/energy-tariffs/route'
 import { useApiKey } from '@/hooks/useApiKey'
 import { Plus, Home, Zap, Flame, Search, ExternalLink, KeyRound, ShieldPlus, ChevronRight } from 'lucide-react'
@@ -38,7 +38,7 @@ function FuelTariff({ fuel, tariff, onChange }: { fuel: Fuel; tariff: EnergyTari
         {annual != null && (
           <span className="text-sm font-bold tabular-nums">{fmt(annual / 12)}<span className="text-caption text-muted font-normal">/mo</span></span>
         )}
-        <button onClick={() => setEditing(e => !e)} className="text-[15px] text-ink-2 bg-transparent border-0 cursor-pointer underline underline-offset-2 min-h-[44px] min-w-[44px] px-2 -mr-2">
+        <button onClick={() => setEditing(e => !e)} className="text-body text-ink-2 bg-transparent border-0 cursor-pointer underline underline-offset-2 min-h-[44px] min-w-[44px] px-2 -mr-2">
           {editing ? 'Done' : annual == null ? 'Add' : 'Edit'}
         </button>
       </div>
@@ -75,7 +75,7 @@ function FuelTariff({ fuel, tariff, onChange }: { fuel: Fuel; tariff: EnergyTari
             <Field label={twoRate ? 'Day usage kWh/yr' : 'Usage kWh/yr'}>{numberInput(t.annualUsageKwh, v => onChange({ annualUsageKwh: v }), '0', 'w-full')}</Field>
           </div>
           {fuel === 'electricity' && (
-            <label className="flex items-center gap-3 cursor-pointer text-[15px] min-h-[44px]">
+            <label className="flex items-center gap-3 cursor-pointer text-body min-h-[44px]">
               <input
                 type="checkbox"
                 className="w-5 h-5"
@@ -94,7 +94,7 @@ function FuelTariff({ fuel, tariff, onChange }: { fuel: Fuel; tariff: EnergyTari
               <Field label="Night usage kWh/yr">{numberInput(t.nightUsageKwh, v => onChange({ nightUsageKwh: v }), '0', 'w-full')}</Field>
             </div>
           )}
-          <label className="flex items-center gap-3 cursor-pointer text-[15px] min-h-[44px]">
+          <label className="flex items-center gap-3 cursor-pointer text-body min-h-[44px]">
             <input type="checkbox" className="w-5 h-5" checked={!!t.fixed} onChange={e => onChange({ fixed: e.target.checked })} />
             Fixed price
           </label>
@@ -247,7 +247,7 @@ function TariffFinder({ summary, budget }: { summary: Summary; budget: BudgetHoo
           <button
             onClick={run}
             disabled={loading || !areaOk}
-            className={`border-0 rounded-xl px-4 min-h-[44px] text-[15px] font-semibold ${loading || !areaOk ? 'bg-border text-muted cursor-default' : 'bg-ink text-on-ink cursor-pointer'}`}
+            className={`border-0 rounded-xl px-4 min-h-[44px] text-body font-semibold ${loading || !areaOk ? 'bg-border text-muted cursor-default' : 'bg-ink text-on-ink cursor-pointer'}`}
           >
             {loading ? 'Searching… (up to a minute)' : result ? 'Search again' : 'Search'}
           </button>
@@ -266,7 +266,7 @@ function TariffFinder({ summary, budget }: { summary: Summary; budget: BudgetHoo
         <div className="mt-3">
           <div className="text-caption text-muted mb-1.5">
             Searched {new Date(cache.generatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-            {' · '}{cache.searches} {cache.searches === 1 ? 'search' : 'searches'} · cost {fmtPence(cache.costUsd)}
+            {' · '}{plural(cache.searches, 'search', 'searches')} · cost {fmtPence(cache.costUsd)}
           </div>
           {result ? (
             <>
@@ -440,7 +440,7 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
 
         {onOpenMortgage && debts.filter(d => d.type === 'MORTGAGE').map(debt => <button key={debt.id} onClick={() => onOpenMortgage(debt.id)} className="w-full border-t border-line px-3 py-3 flex items-center gap-3 text-left cursor-pointer min-h-[60px]">
           <Home size={18} className="text-muted shrink-0" />
-          <span className="flex-1 min-w-0"><span className="block text-[15px] font-medium">Mortgage & renewal</span><span className="block text-caption text-muted">{debt.label}{debt.mortgage?.dealEnds ? ` · Deal ends ${fmtDate(debt.mortgage.dealEnds)}` : ' · Add deal details'}</span></span>
+          <span className="flex-1 min-w-0"><span className="block text-body font-medium">Mortgage & renewal</span><span className="block text-caption text-muted">{debt.label}{debt.mortgage?.dealEnds ? ` · Deal ends ${fmtDate(debt.mortgage.dealEnds)}` : ' · Add deal details'}</span></span>
           <span className="text-label num shrink-0">{fmtBudget(debt.monthlyPayment)}/mo</span><ChevronRight size={16} className="text-muted shrink-0" />
         </button>)}
 
@@ -449,7 +449,7 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
             <PanelSection title="Status">
               <label className="flex items-start gap-3 cursor-pointer min-h-[44px] py-1 mb-1">
                 <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0" checked={!!p.isMainResidence} onChange={e => set({ isMainResidence: e.target.checked || undefined })} />
-                <span className="text-[15px] leading-snug">
+                <span className="text-body leading-snug">
                   Main residence
                   <span className="block text-caption text-muted mt-0.5">
                     Only one home can be your main residence for tax. With two, you can nominate which in writing to HMRC within two years of having both — worth checking you did.
@@ -458,7 +458,7 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
               </label>
               <label className="flex items-start gap-3 cursor-pointer min-h-[44px] py-1">
                 <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0" checked={!!p.isLet} onChange={e => set({ isLet: e.target.checked || undefined })} />
-                <span className="text-[15px] leading-snug">
+                <span className="text-body leading-snug">
                   Let out (including holiday lets)
                   <span className="block text-caption text-muted mt-0.5">
                     Rental profit is taxable, and mortgage interest only earns a 20% tax credit rather than being deducted.
@@ -518,19 +518,19 @@ function PropertyCard({ summary, ownerName, budget, focused, onFocusHandled, onO
               {(() => {
                 const own = insurancePolicies(budget.data).filter(x => x.propertyId === p.id)
                 if (own.length === 0) return (
-                  <button onClick={() => onOpenInsurance?.()} className="w-full flex items-center gap-2 min-h-[44px] text-[15px] text-ink-2 cursor-pointer text-left">
+                  <button onClick={() => onOpenInsurance?.()} className="w-full flex items-center gap-2 min-h-[44px] text-body text-ink-2 cursor-pointer text-left">
                     <ShieldPlus size={16} aria-hidden="true" /> No cover recorded · Add on Insurance
                   </button>
                 )
                 return own.map(x => (
                   <button key={x.id} onClick={() => onOpenInsurance?.(x.id)} className="w-full flex items-center gap-3 min-h-[48px] py-1.5 text-left cursor-pointer border-t border-border first:border-t-0">
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[15px] font-medium text-ink truncate">{x.label}</span>
+                      <span className="block text-body font-medium text-ink truncate">{x.label}</span>
                       <span className={`block text-caption ${x.status === 'lapsed' ? 'text-negative font-semibold' : 'text-muted'}`}>
                         {[x.provider, x.status === 'lapsed' ? 'Lapsed' : x.renewalDate ? `renews ${new Date(x.renewalDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(x.renewalDate).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}` : null].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <span className="text-[15px] tabular-nums">{fmt(x.monthly)}/mo</span>
+                    <span className="text-body tabular-nums">{fmt(x.monthly)}/mo</span>
                     <ChevronRight size={16} className="text-faint shrink-0" aria-hidden="true" />
                   </button>
                 ))
@@ -616,14 +616,14 @@ export default function PropertiesSection({ budget, focusPropertyId, onFocusHand
             {(['NIAMH', 'RUPERT', 'JOINT'] as Owner[]).map(o => <option key={o} value={o}>{ownerName(o)}</option>)}
           </select>
           <div className="flex gap-2">
-            <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px] font-semibold">Add property</button>
-            <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-[15px]">Cancel</button>
+            <button onClick={submit} className="flex-1 bg-ink text-on-ink border-0 rounded-xl min-h-[48px] cursor-pointer text-body font-semibold">Add property</button>
+            <button onClick={() => setAdding(false)} className="px-5 bg-fill border-0 rounded-xl min-h-[48px] cursor-pointer text-body">Cancel</button>
           </div>
         </div>
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="flex items-center justify-center gap-2 w-full min-h-[52px] border-2 border-dashed border-line-2 rounded-xl text-ink-2 text-[15px] cursor-pointer bg-transparent"
+          className="flex items-center justify-center gap-2 w-full min-h-[52px] border-2 border-dashed border-line-2 rounded-xl text-ink-2 text-body cursor-pointer bg-transparent"
         >
           <Plus size={14} /> Add property
         </button>
