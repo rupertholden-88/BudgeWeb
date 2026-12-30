@@ -10,7 +10,7 @@ import { plural } from '@/lib/models'
 const gbp = (pence: number) =>
   (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
 const gbpExact = (pence: number) =>
-  (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 function TrajectoryTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null
@@ -21,7 +21,7 @@ function TrajectoryTooltip({ active, payload, label }: any) {
     <div className="bg-card border border-border rounded-xl px-3 py-2 text-xs shadow-[0_4px_20px_rgba(0,0,0,0.12)]">
       <div className="font-semibold text-ink">{label}{row?.hasBonus ? ' · bonus month' : ''}</div>
       <div className="text-muted mt-0.5 num">
-        {row?.actual != null ? 'Confirmed' : 'Projected'} cumulative: <strong className="text-ink">£{Number(value).toLocaleString('en-GB')}</strong>
+        {row?.actual != null ? 'Pay to date (may include estimates)' : 'Projected'} cumulative: <strong className="text-ink">£{Number(value).toLocaleString('en-GB')}</strong>
       </div>
     </div>
   )
@@ -59,13 +59,13 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
               {taxYear}/{String(taxYear + 1).slice(2)} adjusted net income
             </div>
             <div className="text-[28px] leading-tight font-semibold num mt-0.5">
-              {gbp(analysis.adjustedPence)}
+              {gbpExact(analysis.adjustedPence)}
             </div>
           </div>
           <span className={`pill num ${over100k ? 'pill-bad' : analysis.headroomPence <= 1_000_000 ? 'pill-warn' : 'pill-good'}`}>
             {over100k
-              ? `${gbp(analysis.excessPence)} over £100k`
-              : `${gbp(analysis.headroomPence)} below £100k`}
+              ? `${gbpExact(analysis.excessPence)} over £100k`
+              : analysis.headroomPence === 0 ? 'At £100k' : `${gbpExact(analysis.headroomPence)} below £100k`}
           </span>
         </div>
 
@@ -112,14 +112,14 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
           </div>
         </div>
 
-        {/* 2. Cumulative Apr–Mar Trajectory Chart */}
+        {analysis.remainingPays > 0 && analysis.remainingPays <= 12 && (
         <div className="pt-2 border-t border-line">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-            <span className="text-label font-semibold">Cumulative pay through 5 April {taxYear + 1}</span>
+            <span className="text-label font-semibold">Illustrative monthly path to 5 April {taxYear + 1}</span>
             <span className="text-caption text-muted">
               {analysis.crossingMonth
-                ? `Projected to cross £100k in ${shortMonth(analysis.crossingMonth)}`
-                : 'Stays at or under £100k all year'}
+                ? `Estimated crossing in ${shortMonth(analysis.crossingMonth)}`
+                : 'Annual estimate at or below £100k'}
             </span>
           </div>
           <ResponsiveContainer width="100%" height={170}>
@@ -142,40 +142,41 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
               <Area type="monotone" dataKey="projected" stroke={over100k ? 'var(--neg)' : 'var(--save)'} fill="url(#gradTaxProj)" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </div>)}
       </div>
 
       {/* 3. Pension & Salary Sacrifice Action Plan */}
       <div className="rounded-2xl border border-line bg-panel p-4 space-y-3">
         <h3 className="text-[16px] font-semibold m-0">
-          {over100k ? 'How to avoid the £100k tax trap' : 'Pension salary-sacrifice check'}
+          {over100k ? 'Illustrative pension scenarios' : 'Pension salary-sacrifice check'}
         </h3>
 
         {!over100k ? (
           <p className="text-label text-muted m-0 leading-relaxed">
-            You are projected to finish {taxYear}/{String(taxYear + 1).slice(2)} <strong className="text-ink num">{gbp(analysis.headroomPence)}</strong> below £100,000, so you don’t need extra pension salary sacrifice to avoid the Personal Allowance taper or the funded-childcare cutoff. If you receive an unexpected bonus or pay rise above <strong className="text-ink num">{gbp(analysis.headroomPence)}</strong>, revisit this before payroll closes.
+            {analysis.headroomPence === 0 ? 'Exactly at £100,000 with no margin.' : `Estimated margin of ${gbpExact(analysis.headroomPence)} after expected bonuses.`} Check taxable benefits, interest, other income and any changes to pay. Childcare eligibility also depends on your partner’s income and other conditions.
+
           </p>
         ) : (
           <>
             <p className="text-label text-ink-2 m-0 leading-relaxed">
               Your projected adjusted net income is <strong className="text-ink num">{gbpExact(analysis.excessPence)}</strong> over £100,000
-              {analysis.crossingMonth ? <> (crossing £100k in <strong className="text-ink">{shortMonth(analysis.crossingMonth)}</strong>)</> : ''}.
-              Reducing adjusted net income back to £100,000 restores <strong className="text-ink num">{gbp(analysis.allowanceRestoredPence)}</strong> of Personal Allowance, saves roughly <strong className="text-pos num">{gbp(analysis.incomeTaxSavedPence)}</strong> in Income Tax, and keeps you within the £100k funded-childcare income test.
+              {analysis.crossingMonth && analysis.remainingPays > 0 && analysis.remainingPays <= 12 ? <> (crossing £100k in <strong className="text-ink">{shortMonth(analysis.crossingMonth)}</strong>)</> : ''}.
+              In a salary sacrifice example, reaching exactly £100,000 could restore <strong className="text-ink num">{gbp(analysis.allowanceRestoredPence)}</strong> of Personal Allowance and save roughly <strong className="text-pos num">{gbp(analysis.incomeTaxSavedPence)}</strong> in Income Tax. This leaves no margin for changes. Check eligibility and timing with payroll or a tax adviser before acting.
             </p>
 
             <div className="grid sm:grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-fill p-3 space-y-1">
                 <div className="text-caption font-semibold uppercase tracking-label text-muted">Option 1 · Salary sacrifice</div>
-                {analysis.monthlySacrificePence != null ? (
+                {analysis.monthlySacrificePence != null && analysis.canCoverBySalarySacrifice ? (
                   <>
                     <div className="text-[20px] font-semibold num">{gbpExact(analysis.monthlySacrificePence)}<span className="text-label font-normal text-muted"> / payday</span></div>
                     <p className="text-caption text-muted m-0">
                       Spread across your {plural(analysis.remainingPays, 'remaining payday')}
-                      {analysis.nextPayMonth ? ` (starting ${shortMonth(analysis.nextPayMonth)})` : ''} — total {gbpExact(analysis.excessPence)} sacrificed before 5 April {taxYear + 1}.
+                      {analysis.nextPayMonth ? ` (starting ${shortMonth(analysis.nextPayMonth)})` : ''} — total {gbpExact(analysis.monthlySacrificePence * analysis.remainingPays)} sacrificed before 5 April {taxYear + 1}.
                     </p>
                   </>
                 ) : (
-                  <p className="text-label text-muted m-0">No paydays left in this tax year — use a personal pension contribution (Option 2) before 5 April {taxYear + 1}.</p>
+                  <p className="text-label text-muted m-0">Insufficient remaining pay or paydays for this example.</p>
                 )}
               </div>
 
@@ -183,12 +184,12 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
                 <div className="text-caption font-semibold uppercase tracking-label text-muted">Option 2 · Personal pension (SIPP)</div>
                 <div className="text-[20px] font-semibold num">{gbpExact(analysis.sippCashPence)}<span className="text-label font-normal text-muted"> cash paid</span></div>
                 <p className="text-caption text-muted m-0">
-                  Pay {gbpExact(analysis.sippCashPence)} into a relief-at-source pension before 5 April {taxYear + 1}; basic-rate tax relief tops it up to {gbpExact(analysis.excessPence)} gross.
+                  At 20% relief at source, this would give about {gbpExact(analysis.sippCashPence * 1.25)} gross. Check qualifying earnings, contribution limits and provider deadlines.
                 </p>
               </div>
             </div>
 
-            {analysis.remainingPays > 0 && (
+            {analysis.remainingPays > 0 && analysis.remainingPays <= 12 && analysis.canCoverBySalarySacrifice && (
               <div className="pt-2 border-t border-line space-y-2">
                 <label className="flex flex-wrap items-center justify-between gap-2 text-label">
                   <span className="font-medium">When to start if you sacrifice per month (£)</span>
@@ -213,8 +214,8 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
                     ) : (
                       <>
                         At <strong className="num">£{chosenMonthly.toLocaleString('en-GB')}/mo</strong> starting {analysis.nextPayMonth ? shortMonth(analysis.nextPayMonth) : 'now'}, you’d still be{' '}
-                        <strong className="num">{gbp(timing.shortfallPence)}</strong> over £100k — raise salary sacrifice to{' '}
-                        <strong className="num">{gbp(analysis.monthlySacrificePence!)}/mo</strong> or add a <strong className="num">{gbp(Math.ceil(timing.shortfallPence * 0.8))}</strong> SIPP payment before 5 April {taxYear + 1}.
+                        <strong className="num">{gbpExact(timing.shortfallPence)}</strong> over £100k in this example. Compare with{' '}
+                        <strong className="num">{gbpExact(analysis.monthlySacrificePence!)}/mo</strong> or add a <strong className="num">{gbpExact(Math.ceil(timing.shortfallPence * 0.8))}</strong> SIPP payment before 5 April {taxYear + 1}.
                       </>
                     )}
                   </p>

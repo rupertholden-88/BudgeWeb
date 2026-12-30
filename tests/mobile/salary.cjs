@@ -55,6 +55,26 @@ async function run() {
     await toggle('Jamie').tap()
     await tap('Home')
     await page.getByText('£3,200 below £100k').waitFor()
+    await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem('budge-data'))
+      const year = Object.keys(data.childcarePlans.RUPERT)[0]
+      data.categories[1].items[0].payslips = [{month:year+'-12',amounts:{net:5100,tax:1500,ni:300}}]
+      delete data.childcarePlans
+      localStorage.setItem('budge-data', JSON.stringify(data))
+    })
+    await page.reload()
+    await page.getByText(/Monthly estimates can miss/).waitFor()
+    await tap(/Jamie · £100k forecast/)
+    await panel.getByLabel(/Taxable pay to date across all jobs/).fill('75000')
+    await tap('Use checked pay to date')
+    await panel.getByLabel(/Taxable pay per remaining payday/).fill('8000')
+    await panel.getByLabel(/Paydays remaining/).fill('3')
+    await panel.getByLabel(/Expected taxable bonuses/).fill('1000')
+    await panel.getByText('At £100,000',{exact:true}).first().waitFor()
+    await panel.getByLabel(/Expected taxable bonuses/).fill('1000.01')
+    await panel.getByText('£0.01 over £100k',{exact:true}).first().waitFor()
+    await panel.getByText('Tax breakdown and pension options',{exact:true}).tap()
+    await panel.getByText(/After expected bonuses, you are £0.01 above/).waitFor()
     console.log(engine,'salary tracking passed')
   } finally { await browser.close() }
 }
