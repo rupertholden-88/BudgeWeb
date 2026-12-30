@@ -10,7 +10,7 @@ import type { BudgetData } from '@/lib/models'
 import { plural } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
 import { salaryForecast } from '@/lib/salaryTracking'
-import BonusElection from './BonusElection'
+import BonusElection, { BonusDeadline } from './BonusElection'
 import TaxTrapInfographic from './TaxTrapInfographic'
 
 export type UpdateChildcarePlan = (owner: Parent, year: number, patch: IncomePlan) => void
@@ -40,7 +40,6 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, se
   const [localYear, setLocalYear] = useState(currentYear)
   const year = selectedYear ?? localYear
   const setYear = onYearChange ?? setLocalYear
-  const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
   const { savedPlan, ownerSlips, derived, effectivePlan, projection, warning, latest, checks } = salaryForecast(data, owner, year)
   const effectivePayThrough = effectivePlan.payDate || derived?.toMonth || ''
   const bonusHistory = previousBonuses(year, effectivePayThrough, slipsWithEffectiveBonuses(ownerSlips))
@@ -51,7 +50,7 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, se
   })
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...slipYears, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
 
-  const form = <>
+  const overview = <>
     {!inline && warning && <p className="text-label font-semibold">{warning}</p>}
     {!inline && projection && checks.length > 0 && <p className="text-label font-semibold">Review before relying on this estimate — {checks.join(', ')}.</p>}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2">
@@ -63,6 +62,9 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, se
       <span className="life-note">6 Apr {year} – 5 Apr {year + 1}</span>
     </div>
 
+    {projection && !warning && <TaxTrapInfographic view="chart" plan={effectivePlan} slips={ownerSlips} taxYear={year} />}
+  </>
+  const form = <>
     <TrackerForm
       key={owner + ':' + year}
       year={year}
@@ -82,16 +84,18 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, se
       <a className="underline" href="https://www.gov.uk/free-childcare-if-working/check-youre-eligible">Childcare eligibility</a>
     </p>
   </>
-  if (inline) return form
-  return <details className="panel mb-4 px-4 py-2">
-    <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
-      Tax-year income tracker
-      {projection && !warning
-        ? <span className="block text-label text-muted font-normal">{name} · {money(projection.adjusted)} projected adjusted net income ({year}/{String(year + 1).slice(2)})</span>
-        : <span className="block text-caption text-muted font-normal">Forecast adjusted net income, Personal Allowance, Child Benefit and funded childcare</span>}
-    </summary>
-    {form}
-  </details>
+  if (inline) return <>{overview}{form}</>
+  return <section className="panel mb-4 px-4 py-2">
+    <h2 className="text-lead font-semibold my-2">Tax-year income tracker</h2>
+    {overview}
+    <details className="group" key={year}>
+      <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
+        {projection ? 'Bonus, pension and forecast details' : 'Complete your forecast'}
+        {(Number(effectivePlan.bonus) > 0 || effectivePlan.bonusDeadline) && <span className="group-open:hidden"><BonusDeadline plan={effectivePlan} year={year} /></span>}
+      </summary>
+      {form}
+    </details>
+  </section>
 }
 
 function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePlan, derived, effectivePayThrough, bonusHistory, update }: {
@@ -250,7 +254,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
     {!warning && payslipSummary}
 
     {projection && effects ? <details className="my-2"><summary className="py-3 font-semibold cursor-pointer">Tax breakdown and pension options</summary><div aria-live="polite" className="my-3 space-y-3">
-      <TaxTrapInfographic plan={effectivePlan} slips={ownerSlips} taxYear={year} />
+      <TaxTrapInfographic view="pension" plan={effectivePlan} slips={ownerSlips} taxYear={year} />
       <div className="bg-fill rounded-xl p-3">
       <p className="text-label my-0">Projected adjusted net income</p>
       <p className="text-[26px] font-semibold num my-1">{money(projection.adjusted)}</p>

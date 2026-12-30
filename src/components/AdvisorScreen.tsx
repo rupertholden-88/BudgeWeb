@@ -123,6 +123,7 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
       <select value={owner} onChange={e => { onSelectOwner(e.target.value as typeof owner); setSelectedIncomeIdx(0) }} className={`${inputClass} block mt-1.5 w-full sm:max-w-xs`}>
         <option value="NIAMH">{data.nameNiamh || 'Person 1'}</option><option value="RUPERT">{data.nameRupert || 'Person 2'}</option>
       </select></label>
+    {trackingEnabled(data, owner) && <TaxYearIncomeTracker key={owner} data={data} owner={owner} onUpdate={onUpdateChildcare} />}
     {activeIncome && onSavePayslip && onSavePayslipBatch && (
       <div className="panel mb-4 px-4 py-2">
         {incomeEntries.length > 1 && (
@@ -144,7 +145,6 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
         />
       </div>
     )}
-    {trackingEnabled(data, owner) && <TaxYearIncomeTracker key={owner} data={data} owner={owner} onUpdate={onUpdateChildcare} />}
     <div className={`grid items-start gap-4 ${pensions.length || mortgages.length ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'max-w-[640px]'}`}>
       <div className={panel}>
         <IsaTracker key={owner + year} records={records} owner={owner} year={year} onRecord={onRecordIsa} />

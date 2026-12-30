@@ -27,7 +27,8 @@ function TrajectoryTooltip({ active, payload, label }: any) {
   )
 }
 
-export default function TaxTrapInfographic({ plan, slips, taxYear }: {
+export default function TaxTrapInfographic({ plan, slips, taxYear, view }: {
+  view: 'chart' | 'pension'
   plan: IncomePlan
   slips: Payslip[]
   taxYear: number
@@ -49,9 +50,8 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
   const chosenMonthly = monthlyInput.trim() ? Number(monthlyInput) : defaultMonthly
   const timing = over100k ? sacrificeStartTiming(analysis, chosenMonthly) : null
 
-  return (
-    <div className="space-y-4 my-3">
-      {/* 1. Horizontal £100k Tax-Trap Gauge */}
+  if (view === 'chart') return (
+    <div className="my-3" role="group" aria-label="Tax-year income chart">
       <div className="rounded-2xl border border-line bg-panel p-4 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -145,7 +145,11 @@ export default function TaxTrapInfographic({ plan, slips, taxYear }: {
         </div>)}
       </div>
 
-      {/* 3. Pension & Salary Sacrifice Action Plan */}
+    </div>
+  )
+
+  return (
+    <div className="my-3">
       <div className="rounded-2xl border border-line bg-panel p-4 space-y-3">
         <h3 className="text-[16px] font-semibold m-0">
           {over100k ? 'Illustrative pension scenarios' : 'Pension salary-sacrifice check'}
