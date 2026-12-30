@@ -1,7 +1,12 @@
 export const incomeLimit = 10_000_000
 export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'bonus', 'extraPay', 'nurserySacrifice', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
 export type IncomeField = typeof incomeFields[number]
-export type IncomePlan = Partial<Record<IncomeField, string>> & { payDate?: string; checkedThrough?: string }
+export type IncomePlan = Partial<Record<IncomeField, string>> & {
+  payDate?: string
+  checkedThrough?: string
+  /** Whether taxable pay to date came from a payslip sync/import or a typed multi-job total. */
+  ytdSource?: 'payslip' | 'typed'
+}
 export type Parent = 'NIAMH' | 'RUPERT'
 export type IncomePlans = Partial<Record<Parent, Record<number, IncomePlan>>>
 
