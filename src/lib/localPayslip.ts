@@ -85,17 +85,46 @@ function parseMoneyRow(line: string): number[] | null {
 
 const sideBySideSplitRe = /(\.\s*\d{2})\s+(?=(?:PAYE(?:\s+Income)?(?:\s+Tax)?|Income\s+Tax|Tax\s+Deducted|Employee(?:'s)?\s+(?:NI|NIC|National\s+Insurance|Pension(?:\s+Contributions?)?)|Employer(?:'s)?\s+Pension(?:\s+Contributions?)?|National\s+Insurance|NI\s+Contributions?|Workplace\s+Pension|Pension\s+Contributions?|Student\s+Loan(?:\s+Plan\s*\d+)?|Total)(?!\s+(?:Gross|Net|Y\.?T\.?D\.?|to\s+date|year[\s-]+to[\s-]+date))\s*:?\s*(?:GBP|£|-|\d))/gi
 const ytdHeadingRe = /^(?:(?:your|tax|this)\s+)?(?:(?:totals?|figures|summary)\s+)?(?:(?:tax\s+)?year[\s-]+to[\s-]+date|Y\.?T\.?D\.?|cumulative|totals?\s+to\s+date|figures\s+to\s+date|so\s+far\s+this\s+tax\s+year)(?:\s+(?:totals?|figures|summary))?\s*(?:\.{2,}|:)?$/i
+const periodHeadingRe = /^(?:current period|this period(?:\s+totals?)?|payments|earnings|deductions)\s*:?$/i
+const mergedPanelHeadingRe = /(?<=\S)\s+(?=(?:Year[\s-]+to[\s-]+Date(?:\s+Totals?)?|This\s+Period\s+Totals)\s*$)/i
+const mergedFieldLabel = String.raw`(?:Previous\s+Employment\s+(?:Taxable\s+Pay|Tax\s+Paid)|Employee(?:'s)?\s+National\s+Insurance|Employee(?:'s)?\s+Pension(?:\s+Contributions?)?|Employer(?:'s)?\s+Pension(?:\s+Contributions?)?|(?<!Employee(?:'s)?\s)National\s+Insurance(?:\s+Contributions?)?|(?<!Employee(?:'s)?\s)(?<!Employer(?:'s)?\s)Pension\s+Contributions?|NET\s+PAYMENT|(?<!Total\s)Net\s+(?:Pay|Payment)|(?<!Total\s)Gross\s+Pay|Taxable\s+Pay|Tax\s+Paid|PAYE(?:\s+Income)?(?:\s+Tax)?|Income\s+Tax|Student\s+Loan(?:\s+(?:Plan\s*\d+|Repayments?))?|Total\s+(?:Payments|Deductions|Benefits)|Overtime(?:\s+Pay)?|Bonus)`
+const mergedFieldSplitRe = new RegExp(
+  String.raw`(?<=\S)\s+(?=${mergedFieldLabel}(?:\s+(?:YTD|Y\.T\.D\.?|to\s+date|year[\s-]+to[\s-]+date))?\s*:?\s*(?:(?:GBP|£)\s*)?-?\s*(?:(?:GBP|£)\s*)?\d)`,
+  'gi',
+)
+const narrativeSignedRe = { madeUp: /what your pay is made up of/i, paidOut: /has been paid out for you/i }
+const panelSignedDeductionRe = /\b(?:PAYE(?:\s+Tax)?|National\s+Insurance|Pension\s+Contributions?|Student\s+Loan)\b[^\n]{0,48}-\s*(?:(?:GBP|£)\s*)?\d/i
+
+function narrativeSignedDeductions(source: string) {
+  return narrativeSignedRe.madeUp.test(source) && narrativeSignedRe.paidOut.test(source)
+}
+
+function panelSignedDeductions(source: string) {
+  return /\bpayments\b/i.test(source) && /\bdeductions\b/i.test(source) && panelSignedDeductionRe.test(source)
+}
+
+function splitMergedPayslipLine(line: string) {
+  return line.replace(sideBySideSplitRe, '$1\n').replace(mergedPanelHeadingRe, '\n').replace(mergedFieldSplitRe, '\n').split('\n')
+}
+
+function deductionAmount(key: PayField, value: number, narrativeSigned: boolean, panelSigned: boolean) {
+  const isDeduction = key === 'tax' || key === 'ni' || key === 'pension' || key === 'studentLoan'
+  if (!isDeduction) return value
+  if (narrativeSigned) return -value
+  if (panelSigned && value < 0) return -value
+  return value
+}
 
 export function readPeriodTaxablePay(text: string, net?: number): number | undefined {
   const source = text.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-')
-  const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
-  const rawLines = source.split(/\r?\n/).flatMap(l => l.replace(sideBySideSplitRe, '$1\n').split('\n'))
+  const signedDeductions = narrativeSignedDeductions(source)
+  const rawLines = source.split(/\r?\n/).flatMap(splitMergedPayslipLine)
   let ytdSection = false
   const explicit = new Set<number>()
   const totals: number[] = []
   for (let i = 0; i < rawLines.length; i++) {
     let line = rawLines[i].trim()
-    if (/^(?:current period|this period|payments|earnings|deductions)\s*:?$/i.test(line)) { ytdSection = false; continue }
+    if (periodHeadingRe.test(line)) { ytdSection = false; continue }
     if (ytdHeadingRe.test(line)) { ytdSection = true; continue }
     if (ytdSection) continue
     const ytd = line.search(cumulative)
@@ -137,9 +166,8 @@ export function readPeriodTaxablePay(text: string, net?: number): number | undef
 export function readPayLines(text: string): Payslip {
   const amounts: Payslip['amounts'] = {}
   const uncertain = new Set<PayField>()
-  const record = (key: PayField, raw: number, signedDeductions: boolean) => {
-    const isDeduction = key === 'tax' || key === 'ni' || key === 'pension' || key === 'studentLoan'
-    const parsed = signedDeductions && isDeduction && raw < 0 ? -raw : raw
+  const record = (key: PayField, raw: number, narrativeSigned: boolean, panelSigned: boolean) => {
+    const parsed = deductionAmount(key, raw, narrativeSigned, panelSigned)
     if (!Number.isFinite(parsed) || uncertain.has(key)) return
     if (amounts[key] != null && amounts[key] !== parsed) {
       delete amounts[key]
@@ -155,18 +183,19 @@ export function readPayLines(text: string): Payslip {
     // Treat the full earnings label as one token in rows and column headers.
     .replace(/\bbonus[ \t-]+profit[ \t-]*points?\b/gi, 'Bonus')
   // Some payslips put narrative totals above a side-by-side payments/deductions table.
-  const signedDeductions = /what your pay is made up of/i.test(source) && /has been paid out for you/i.test(source)
+  const narrativeSigned = narrativeSignedDeductions(source)
+  const panelSigned = panelSignedDeductions(source)
   const lines = source.split(/\r?\n/).flatMap(line => {
     const narrative = line.match(/^\s*(?:your take[ -]home pay is|this means your net pay is)\s+((?:GBP|£)\s*[\d,]+\s*\.\s*\d{2})(?:\s+for\b.*)?\s*$/i)
     if (narrative) return ['Net pay ' + narrative[1]]
-    return line.replace(sideBySideSplitRe, '$1\n').split('\n')
+    return splitMergedPayslipLine(line)
   })
   const employer = source.match(/\b(?:your )?employer has (?:also )?paid\s+((?:GBP|£)\s*[\d,]+\s*\.\s*\d{2})\s+into\s+your pension fund\s+this period\b/i)
-  if (signedDeductions && employer) lines.unshift('Employer pension ' + employer[1])
+  if (narrativeSigned && employer) lines.unshift('Employer pension ' + employer[1])
   let ytdSection = false
   for (let index = 0; index < lines.length; index++) {
     let line = lines[index].trim()
-    if (/^(?:current period|this period|payments|earnings|deductions)\s*:?$/i.test(line)) {
+    if (periodHeadingRe.test(line)) {
       ytdSection = false
       continue
     }
@@ -179,7 +208,7 @@ export function readPayLines(text: string): Payslip {
     const rowValues = cols && index + 1 < lines.length ? parseMoneyRow(lines[index + 1]) : null
     if (cols && rowValues && cols.length === rowValues.length) {
       cols.forEach((key, colIdx) => {
-        if (key) record(key, rowValues[colIdx], signedDeductions)
+        if (key) record(key, rowValues[colIdx], narrativeSigned, panelSigned)
       })
       index += 1
       continue
@@ -205,8 +234,7 @@ export function readPayLines(text: string): Payslip {
       if (tail && !/^[A-Za-z]{2,}\b/.test(tail)) continue
       if (/^(?:GBP|£)\s*[-\d]/i.test(tail) || /^(?:hours?|units?|rate)\b/i.test(tail)) continue
       const valueInPounds = Number(match[1] + match[2].replace(/[,\s]/g, ''))
-      const isDeduction = key === 'tax' || key === 'ni' || key === 'pension' || key === 'studentLoan'
-      const parsed = signedDeductions && isDeduction ? -valueInPounds : valueInPounds
+      const parsed = deductionAmount(key, valueInPounds, narrativeSigned, panelSigned)
       if (!Number.isFinite(parsed) || uncertain.has(key)) continue
       if (amounts[key] != null && amounts[key] !== parsed) {
         delete amounts[key]
