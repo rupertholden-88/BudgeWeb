@@ -57,6 +57,7 @@ test('home distinguishes new, surplus and shortfall plans', () => {
     const views = {}
     new Function('exports', 'require', output)(views, name => name === '@/lib/itemIcons' ? { ItemIcon: () => null }
       : name === './SalaryIndicator' ? component('SalaryIndicator')
+      : name === './PayslipReview' || name === './TaxYearIncomeTracker' ? { default: () => null }
       : name.startsWith('@/lib/') ? load(name.slice(6)) : require(name))
     return views
   }
@@ -71,10 +72,20 @@ test('home distinguishes new, surplus and shortfall plans', () => {
   assert.match(render(), /£100/)
   assert.doesNotMatch(render(), /£100k forecast/)
   const year = load('advisor').ukTaxYear()
+  data.nameRupert = 'Jamie'
   data.childcarePlans = { RUPERT: { [year]: { taxableYtd: '96800', remainingPays: '0' } } }
-  assert.match(render().replace(/<[^>]+>/g, ""), /£3,200 below £100k/)
+  assert.doesNotMatch(render(), /£100k forecast/)
+  assert.doesNotMatch(render().replace(/<[^>]+>/g, ""), /£3,200 below £100k/)
+  const insights = renderToStaticMarkup(React.createElement(component('AnalysisIncomeTracker').default, {
+    budget: { data }, onSettings: () => {},
+  }))
+  assert.match(insights, /Jamie · £100k forecast/)
+  assert.match(insights.replace(/<[^>]+>/g, ""), /£3,200 below £100k/)
   data.salaryTracking = { RUPERT: false }
   assert.doesNotMatch(render(), /£100k forecast/)
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(component('AnalysisIncomeTracker').default, {
+    budget: { data }, onSettings: () => {},
+  })), /£100k forecast/)
 })
 
 test('Home rolls each bill forward after its due date and Insights keeps every payment', () => {

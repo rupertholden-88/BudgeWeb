@@ -86,6 +86,7 @@ async function run() {
     await button('Save 2 payslips').tap()
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('budge-data')).categories[0].items[0].payslips?.length===3)
     await page.reload()
+    await button('Insights').tap()
     await page.getByRole('button',{name:/Alex · £100k forecast/}).tap()
     await panel.getByRole('combobox',{name:'Tax year',exact:true}).waitFor()
     await panel.getByRole('button',{name:'Payslips (3)'}).tap()
