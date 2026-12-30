@@ -13,6 +13,7 @@ type Props = { budget: ReturnType<typeof useBudget>; focus?: Parent; onSettings:
 export default function AnalysisIncomeTracker({ budget, focus, onSettings }: Props) {
   const { data } = budget
   const enabled = people.filter(owner => trackingEnabled(data, owner))
+  const [year, setYear] = useState<number>()
   const [person, setPerson] = useState(focus)
   const [selection, setSelection] = useState('')
   const [expanded, setExpanded] = useState(!!focus)
@@ -24,10 +25,12 @@ export default function AnalysisIncomeTracker({ budget, focus, onSettings }: Pro
   return <section className="income-history panel my-3 px-4">
     {enabled.length > 1 && <div className="seg grid-cols-2 mt-3">
       {enabled.map(id => <button key={id} aria-pressed={id === owner} onClick={() => {
-        setPerson(id); setSelection(''); setExpanded(false)
+        setPerson(id); setSelection(''); setYear(undefined); setExpanded(false)
       }}>{personName(data, id)}</button>)}
     </div>}
-    <SalaryIndicator data={data} owner={owner} expanded={expanded} onOpen={() => setExpanded(!expanded)} />
+    <SalaryIndicator data={data} owner={owner} expanded={expanded} selectedYear={year} onOpen={() => setExpanded(!expanded)} />
+    {expanded && <TaxYearIncomeTracker key={owner} data={data} owner={owner} onUpdate={budget.updateChildcarePlan}
+      inline selectedYear={year} onYearChange={setYear} />}
     {source ? <>
       {sources.length > 1 && <label className="block text-label font-medium my-2">Salary
         <select className="block w-full min-h-[44px] rounded-xl bg-fill mt-1 px-3" value={source.item.id} onChange={e => setSelection(e.target.value)}>
@@ -45,6 +48,5 @@ export default function AnalysisIncomeTracker({ budget, focus, onSettings }: Pro
         onApplyAmount={amount => budget.updateItemAmount(source.catKey, source.item.id, amount)}
       />
     </> : <button onClick={onSettings} className="min-h-[44px] underline">Choose a salary in Settings</button>}
-    {expanded && <TaxYearIncomeTracker key={owner} data={data} owner={owner} onUpdate={budget.updateChildcarePlan} inline />}
   </section>
 }
