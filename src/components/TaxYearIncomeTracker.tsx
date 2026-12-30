@@ -118,9 +118,9 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
 
   const outOfSyncWithDerived = Boolean(derived && (
     warning ||
-    (savedPlan.taxableYtd !== undefined && savedPlan.taxableYtd !== derived.plan.taxableYtd) ||
-    (savedPlan.remainingPays !== undefined && savedPlan.remainingPays !== derived.plan.remainingPays) ||
-    (savedPlan.regularPay !== undefined && derived.plan.regularPay !== undefined && savedPlan.regularPay !== derived.plan.regularPay)
+    (effectivePlan.taxableYtd !== undefined && effectivePlan.taxableYtd !== derived.plan.taxableYtd) ||
+    (effectivePlan.remainingPays !== undefined && effectivePlan.remainingPays !== derived.plan.remainingPays) ||
+    (effectivePlan.regularPay !== undefined && derived.plan.regularPay !== undefined && effectivePlan.regularPay !== derived.plan.regularPay)
   ))
 
   async function choosePdf(input: HTMLInputElement) {
@@ -164,7 +164,12 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
 
   const renderField = (field: IncomeField) => <div key={field}><label className="block border-t border-line py-2">
       <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
-      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({ [field]: e.target.value, ...(field === 'taxableYtd' && latest ? { checkedThrough: latest } : {}) })} />
+      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({
+        [field]: e.target.value,
+        ...(field === 'taxableYtd' ? { ytdSource: 'typed', ...(latest ? { checkedThrough: latest } : {}) } : {}),
+        ...(field === 'regularPay' && (derived?.toMonth || latest) ? { regularPayEditedAgainst: derived?.toMonth || latest } : {}),
+        ...(field === 'remainingPays' && (derived?.toMonth || latest) ? { remainingPaysEditedAgainst: derived?.toMonth || latest } : {}),
+      })} />
       <span className="text-caption text-muted">{copy[field][1]}</span>
       {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
     </label>
@@ -178,21 +183,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
     </details>}
     </div>
 
-  return <>
-    {warning && <div className="my-3 rounded-xl bg-fill p-3">
-      <label className="block text-label font-semibold">Taxable pay to date across all jobs (£)
-        <input className={input + ' bg-panel'} inputMode="decimal" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} />
-      </label>
-      <p className="text-caption my-2.5">Use the cumulative taxable figure through {latest ? fmtYm(latest) : 'your latest payday'}. Check for previous jobs already included. Do not use take-home pay.</p>
-      <button type="button" disabled={toPence(verifiedAmount) == null} className="w-full min-h-[44px] rounded-xl bg-ink text-on-ink px-3 py-2 font-semibold disabled:opacity-50" onClick={() => {
-        update({ taxableYtd: verifiedAmount, checkedThrough: latest || year + '-04', payDate: derived?.plan.payDate || '',
-          remainingPays: '' })
-        setVerifiedAmount('')
-        setStatus('Pay to date updated. Recheck remaining paydays, regular pay and bonuses still due.')
-      }}>Use checked pay to date</button>
-    </div>}
-    <p className="life-note my-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
-    {derived && (
+  const payslipSummary = derived && (
       <div className="rounded-xl border border-line bg-panel p-3 my-3 space-y-1.5 text-label">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">
@@ -211,6 +202,9 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
                   remainingPays: derived.plan.remainingPays,
                   payDate: derived.plan.payDate ?? '',
                   checkedThrough: derived.toMonth,
+                  ytdSource: 'payslip',
+                  regularPayEditedAgainst: '',
+                  remainingPaysEditedAgainst: '',
                 })
                 setStatus('Updated forecast figures from your confirmed payslips.')
               }}
@@ -221,7 +215,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
         </div>
         <p className="text-caption text-muted m-0">
           {derived.source === 'printed-ytd'
-            ? `Compare your figures with the cumulative taxable pay printed on your ${fmtYm(derived.toMonth)} payslip.`
+            ? `Latest payslip prints taxable pay to date of £${Number(derived.plan.taxableYtd).toLocaleString('en-GB', { minimumFractionDigits: 2 })}. Compare your figures with the cumulative taxable pay printed on your ${fmtYm(derived.toMonth)} payslip.`
             : `Estimated monthly sum (£${Number(derived.plan.taxableYtd).toLocaleString('en-GB', { minimumFractionDigits: 2 })}) is summed across your ${derived.slipCount} recorded ${year}/${String(year + 1).slice(2)} payslips. This may differ from payroll’s taxable total.`}
           {derived.includesUnconfirmedApril ? ` Includes Apr ${year} as Tax Month 1 (paid on or after 6 April).` : ''}
         </p>
@@ -232,7 +226,24 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
           </p>
         )}
       </div>
-    )}
+    )
+
+  return <>
+    {warning && payslipSummary}
+    {warning && <div className="my-3 rounded-xl bg-fill p-3">
+      <label className="block text-label font-semibold">Taxable pay to date across all jobs (£)
+        <input className={input + ' bg-panel'} inputMode="decimal" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} />
+      </label>
+      <p className="text-caption my-2.5">Use the cumulative taxable figure through {latest ? fmtYm(latest) : 'your latest payday'}. Check for previous jobs already included. Do not use take-home pay.</p>
+      <button type="button" disabled={toPence(verifiedAmount) == null} className="w-full min-h-[44px] rounded-xl bg-ink text-on-ink px-3 py-2 font-semibold disabled:opacity-50" onClick={() => {
+        update({ taxableYtd: verifiedAmount, checkedThrough: latest || year + '-04', payDate: derived?.plan.payDate || '',
+          remainingPays: '', ytdSource: 'typed' })
+        setVerifiedAmount('')
+        setStatus('Pay to date updated. Recheck remaining paydays, regular pay and bonuses still due.')
+      }}>Use checked pay to date</button>
+    </div>}
+    <p className="life-note my-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
+    {!warning && payslipSummary}
 
     {projection && effects ? <details className="my-2"><summary className="py-3 font-semibold cursor-pointer">Tax breakdown and pension options</summary><div aria-live="polite" className="my-3 space-y-3">
       <TaxTrapInfographic plan={effectivePlan} slips={ownerSlips} taxYear={year} />
@@ -300,7 +311,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
       {older && <p className="text-label">A newer payslip is already recorded.</p>}
       <p className="text-caption text-muted">This replaces the cumulative pay figure. Include pay from other jobs if needed, then update remaining paydays.</p>
       <button type="button" className={button} disabled={!validImport} onClick={() => {
-        update({ taxableYtd: draft.amount, payDate: draft.date, checkedThrough: draft.date.slice(0, 7), remainingPays: '', nurserySacrifice: '' })
+        update({ taxableYtd: draft.amount, payDate: draft.date, checkedThrough: draft.date.slice(0, 7), remainingPays: '', nurserySacrifice: '', ytdSource: 'typed' })
         setDraft(null); setFile(null); setText(''); setStatus('Taxable pay to date saved. Update remaining paydays and any new nursery sacrifice for the rest of the tax year.')
       }}>Use confirmed figures</button>
       {file && <button type="button" className={button + ' ml-2'} onClick={() => void read(file, true)}>Retry with OCR</button>}
