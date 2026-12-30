@@ -51,7 +51,7 @@ export default function TaxTrapInfographic({ plan, slips, taxYear, view }: {
   const timing = over100k ? sacrificeStartTiming(analysis, chosenMonthly) : null
 
   if (view === 'chart') return (
-    <div className="my-3" role="group" aria-label="Tax-year income chart">
+    <div className="my-3 scroll-mb-2" data-income-chart role="group" aria-label="Tax-year income chart">
       <div className="rounded-2xl border border-line bg-panel p-4 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>

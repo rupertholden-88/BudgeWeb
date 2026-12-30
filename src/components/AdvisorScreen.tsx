@@ -4,7 +4,7 @@ import TaxYearIncomeTracker, { type UpdateChildcarePlan } from './TaxYearIncomeT
 import { salaries, trackingEnabled, personName } from '@/lib/salaryTracking'
 import PayslipReview from './PayslipReview'
 import type { Payslip } from '@/lib/payslip'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Home, PiggyBank } from 'lucide-react'
 import { type Asset, type BudgetData, fmt, isCapped, monthKey } from '@/lib/models'
 import { mortgageLtv } from '@/lib/mortgageRates'
@@ -115,8 +115,16 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
   const mortgages = data.debts.filter(d => d.type === 'MORTGAGE' && d.currentBalance > 0)
   const incomeEntries = salaries(data, owner)
   const [selectedIncomeIdx, setSelectedIncomeIdx] = useState(0)
+  const plan = useRef<HTMLDivElement>(null)
+  const previousOwner = useRef(owner)
+  useLayoutEffect(() => {
+    if (previousOwner.current !== owner) {
+      plan.current?.querySelector('[data-income-chart]')?.scrollIntoView({ block: 'nearest' })
+      previousOwner.current = owner
+    }
+  }, [owner])
   const activeIncome = incomeEntries[selectedIncomeIdx] ?? incomeEntries[0]
-  return <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
+  return <div ref={plan} className="h-full overflow-y-auto px-5 pt-2 pb-8">
     <header className="mb-5"><h1 className="text-[30px] leading-[36px] font-semibold m-0">Advisor</h1>
       <p className="text-body text-muted mt-1 mb-0">Track tax-year income and ISA allowances, and plan household finances.</p></header>
     <label className="block text-label font-medium mb-4">Whose plan?
