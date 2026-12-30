@@ -103,7 +103,7 @@ function PayslipPanel(props: Props) {
   return <section className="py-3 border-t border-line">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? 'Hide payslip importer & history' : props.history.length > 0 ? `Import or review payslips (${props.history.length})` : 'Import payslips or folder'}
+        {open ? 'Close payslips' : props.history.length > 0 ? `Payslips (${props.history.length})` : 'Add payslip'}
       </button>
       {!open && summary && (
         <span className="text-caption text-muted num">

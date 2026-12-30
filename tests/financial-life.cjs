@@ -50,12 +50,17 @@ test('wealth shows missing months as gaps, distinguishes zero and excludes pensi
 test('home distinguishes new, surplus and shortfall plans', () => {
   const React = require('react')
   const { renderToStaticMarkup } = require('react-dom/server')
-  const output = ts.transpileModule(fs.readFileSync('src/components/HomeScreen.tsx', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText
-  const views = {}
-  new Function('exports', 'require', output)(views, name => name === '@/lib/itemIcons' ? { ItemIcon: () => null }
-    : name.startsWith('@/lib/') ? load(name.slice(6)) : require(name))
+  function component(file) {
+    const output = ts.transpileModule(fs.readFileSync('src/components/' + file + '.tsx', 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText
+    const views = {}
+    new Function('exports', 'require', output)(views, name => name === '@/lib/itemIcons' ? { ItemIcon: () => null }
+      : name === './SalaryIndicator' ? component('SalaryIndicator')
+      : name.startsWith('@/lib/') ? load(name.slice(6)) : require(name))
+    return views
+  }
+  const views = component("HomeScreen")
   const data = defaultBudgetData()
   const render = () => renderToStaticMarkup(React.createElement(views.default, { budget: { data, totals: calcTotals(data) } }))
   assert.match(render(), /Set up budget/)
@@ -64,6 +69,12 @@ test('home distinguishes new, surplus and shortfall plans', () => {
   data.debts = [{ owner: 'JOINT', monthlyPayment: 600, currentBalance: 800 }]
   assert.match(render(), /Planned shortfall/)
   assert.match(render(), /£100/)
+  assert.doesNotMatch(render(), /£100k forecast/)
+  const year = load('advisor').ukTaxYear()
+  data.childcarePlans = { RUPERT: { [year]: { taxableYtd: '96800', remainingPays: '0' } } }
+  assert.match(render(), /£3,200 below £100k/)
+  data.salaryTracking = { RUPERT: false }
+  assert.doesNotMatch(render(), /£100k forecast/)
 })
 
 test('Home rolls each bill forward after its due date and Insights keeps every payment', () => {

@@ -226,3 +226,50 @@ test('profit point labels support table headers, line breaks and cumulative excl
     assert.equal(readPayLines(line).amounts.bonus, undefined)
   }
 })
+
+test('only opted-in personal salaries are offered and switching off keeps history', () => {
+  const { salaries, trackingEnabled } = load('salaryTracking')
+  const { defaultBudgetData } = load('models')
+  const data = defaultBudgetData()
+  const first = data.categories.find(c => c.type === 'INCOME' && c.owner === 'NIAMH')
+  const second = data.categories.find(c => c.type === 'INCOME' && c.owner === 'RUPERT')
+  const pay = second.items[0]
+  pay.payslips = [{month:'2026-05',amounts:{net:3000}}]
+  second.items.push({id:'bank',label:'Interest - Salary Saver',amount:100},{id:'rent',label:'Rental income',amount:100})
+  assert.equal(trackingEnabled(data, first.owner),false)
+  assert.deepEqual(salaries(data, second.owner).map(s=>s.item),[pay])
+  data.salaryTracking = {NIAMH:true,RUPERT:false}
+  assert.equal(salaries(data, first.owner).length,1)
+  assert.deepEqual(salaries(data, second.owner),[])
+  data.salaryTracking.RUPERT = true
+  assert.equal(salaries(data, second.owner)[0].item.payslips.length,1)
+  first.items[0].label = 'Employer A'
+  assert.equal(salaries(data, first.owner).length,0)
+  first.items[0].salaryEntry = true
+  assert.equal(salaries(data, first.owner).length,1)
+})
+
+test('£100k indicator counts bonuses, other taxable income and pension relief down to a penny', () => {
+  const { salaryForecast, trackingEnabled } = load('salaryTracking')
+  const plan = {taxableYtd:'90000',remainingPays:'1',regularPay:'8000',otherIncome:'100',pensionNet:'80'}
+  const data = {categories:[],childcarePlans:{NIAMH:{2026:plan}}}
+  assert.equal(trackingEnabled(data,'NIAMH'),true)
+  for (const [bonus,gap] of [['1999.99',1],['2000',0],['2000.01',-1]]) {
+    plan.bonus = bonus
+    assert.equal(salaryForecast(data,'NIAMH',2026).projection.headroom,gap)
+  }
+  assert.equal(salaryForecast(data,'NIAMH',2027).projection,null)
+})
+
+test('incomplete monthly pay and overlapping jobs cannot silently understate the forecast', () => {
+  const { salaryForecast } = load('salaryTracking')
+  const slip = {month:'2026-08',amounts:{gross:8000}}
+  const items = [{id:'1',label:'Salary',payslips:[slip]}]
+  const data = {categories:[{owner:'RUPERT',type:'INCOME',items}]}
+  const forecast = () => salaryForecast(data,'RUPERT',2026)
+  assert.equal(forecast().projection,null)
+  slip.taxableYtd = 40000
+  assert.equal(forecast().projection.adjusted,9600000)
+  items.push({id:'2',label:'Second salary',payslips:[slip]})
+  assert.equal(forecast().projection,null)
+})

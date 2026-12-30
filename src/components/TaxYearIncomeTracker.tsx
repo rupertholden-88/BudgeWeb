@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import { ukTaxYear } from '@/lib/advisor'
 import { incomeFields, incomeLimit, incomeThresholdEffects, payslipTaxFields, previousBonuses, projectIncome, toPence, type IncomeField, type IncomePlan, type Parent } from '@/lib/childcareIncome'
-import { deriveTaxYearPlan, slipsWithEffectiveBonuses, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
+import { slipsWithEffectiveBonuses, type DerivedTaxYearPlan } from '@/lib/payslipHistory'
 import { pickedPayslip } from '@/lib/pickedPayslip'
 import { readPayslipPdf } from '@/lib/readPayslipPdf'
 import type { BudgetData } from '@/lib/models'
 import { plural } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
+import { salaryForecast } from '@/lib/salaryTracking'
 import TaxTrapInfographic from './TaxTrapInfographic'
 
 export type UpdateChildcarePlan = (owner: Parent, year: number, patch: IncomePlan) => void
@@ -33,26 +34,11 @@ const fmtYm = (ym: string) => {
 const input = 'block w-full min-h-[44px] rounded-lg bg-fill px-3 py-2 mt-1'
 const button = 'min-h-[44px] rounded-xl bg-fill px-3 py-2 font-semibold cursor-pointer disabled:opacity-50'
 
-function mergeWithDerived(saved: IncomePlan, derived: DerivedTaxYearPlan | null): IncomePlan {
-  if (!derived) return saved
-  const out: IncomePlan = { ...derived.plan }
-  for (const [k, v] of Object.entries(saved) as [keyof IncomePlan, string | undefined][]) {
-    if (v !== undefined) out[k] = v
-  }
-  return out
-}
-
-export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
+export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline }: { inline?: boolean; data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
   const currentYear = ukTaxYear()
   const [year, setYear] = useState(currentYear)
   const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
-  const savedPlan = data.childcarePlans?.[owner]?.[year] ?? {}
-  const ownerSlips = data.categories
-    .filter(category => category.owner === owner && category.type === 'INCOME')
-    .flatMap(category => category.items.flatMap(item => item.payslips ?? []))
-  const derived = deriveTaxYearPlan(ownerSlips, year)
-  const effectivePlan = mergeWithDerived(savedPlan, derived)
-  const projection = projectIncome(effectivePlan)
+  const { savedPlan, ownerSlips, derived, effectivePlan, projection, warning } = salaryForecast(data, owner, year)
   const effectivePayThrough = effectivePlan.payDate || derived?.toMonth || ''
   const bonusHistory = previousBonuses(year, effectivePayThrough, slipsWithEffectiveBonuses(ownerSlips))
 
@@ -62,13 +48,8 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
   })
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...slipYears, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
 
-  return <details open={Boolean(projection)} className="panel mb-4 px-4 py-2">
-    <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
-      Tax-year income tracker
-      {projection
-        ? <span className="block text-label text-muted font-normal">{name} · {money(projection.adjusted)} projected adjusted net income ({year}/{String(year + 1).slice(2)})</span>
-        : <span className="block text-caption text-muted font-normal">Forecast adjusted net income, Personal Allowance, Child Benefit and funded childcare</span>}
-    </summary>
+  const form = <>
+    {warning && <p className="text-label text-warn">{warning}</p>}
     <p className="text-label text-muted">Forecast your adjusted net income for the UK tax year and see what it means for your Personal Allowance, Child Benefit and funded childcare.</p>
     <label className="block my-3">Tax year<select className={input + ' sm:max-w-xs'} value={year} onChange={e => setYear(Number(e.target.value))}>
       {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
@@ -78,21 +59,33 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate }: { data: 
       key={owner + ':' + year}
       year={year}
       ownerSlips={ownerSlips}
+      warning={warning}
       savedPlan={savedPlan}
       effectivePlan={effectivePlan}
       derived={derived}
       effectivePayThrough={effectivePayThrough}
       bonusHistory={bonusHistory}
-      update={patch => onUpdate(owner, year, { ...effectivePlan, ...patch })}
+      update={patch => onUpdate(owner, year, patch)}
     />
     <p className="text-label flex flex-wrap gap-3 py-2">
       <a className="underline" href="https://www.gov.uk/guidance/adjusted-net-income">HMRC income calculation</a>
       <a className="underline" href="https://www.gov.uk/free-childcare-if-working/check-youre-eligible">Childcare eligibility</a>
     </p>
+  </>
+  if (inline) return form
+  return <details className="panel mb-4 px-4 py-2">
+    <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">
+      Tax-year income tracker
+      {projection && !warning
+        ? <span className="block text-label text-muted font-normal">{name} · {money(projection.adjusted)} projected adjusted net income ({year}/{String(year + 1).slice(2)})</span>
+        : <span className="block text-caption text-muted font-normal">Forecast adjusted net income, Personal Allowance, Child Benefit and funded childcare</span>}
+    </summary>
+    {form}
   </details>
 }
 
-function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effectivePayThrough, bonusHistory, update }: {
+function TrackerForm({ warning, year, ownerSlips, savedPlan, effectivePlan, derived, effectivePayThrough, bonusHistory, update }: {
+  warning: string | null
   year: number
   ownerSlips: Payslip[]
   savedPlan: IncomePlan
@@ -107,12 +100,13 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
   const [draft, setDraft] = useState<ReturnType<typeof payslipTaxFields> | null>(null)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
-  const projection = projectIncome(effectivePlan)
+  const projection = warning ? null : projectIncome(effectivePlan)
   const completePayInputs = toPence(effectivePlan.taxableYtd ?? '') != null && /^\d{1,3}$/.test(effectivePlan.remainingPays ?? '')
     && (Number(effectivePlan.remainingPays) === 0 || toPence(effectivePlan.regularPay ?? '') != null)
   const effects = projection && incomeThresholdEffects(projection.adjusted)
 
   const outOfSyncWithDerived = Boolean(derived && (
+    (savedPlan.payDate && savedPlan.payDate.slice(0, 7) < derived.toMonth) ||
     (savedPlan.taxableYtd !== undefined && savedPlan.taxableYtd !== derived.plan.taxableYtd) ||
     (savedPlan.remainingPays !== undefined && savedPlan.remainingPays !== derived.plan.remainingPays) ||
     (savedPlan.regularPay !== undefined && derived.plan.regularPay !== undefined && savedPlan.regularPay !== derived.plan.regularPay)
@@ -157,6 +151,22 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
   const older = !!(effectivePlan.payDate && draft?.date && draft.date < effectivePlan.payDate)
   const validImport = draft && dateYear === year && !older && toPence(draft.amount) != null
 
+  const renderField = (field: IncomeField) => <div key={field}><label className="block border-t border-line py-2">
+      <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
+      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({ [field]: e.target.value })} />
+      <span className="text-caption text-muted">{copy[field][1]}</span>
+      {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
+    </label>
+    {field === 'bonus' && <details className="mb-3 text-label">
+      <summary className="font-semibold py-3 cursor-pointer">Compare last year’s bonuses</summary>
+      {bonusHistory.length > 0 ? <>
+        <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
+        <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
+      </> : <p className="mb-0">{effectivePayThrough ? 'No matching bonuses in confirmed payslips for the remaining months. Enter your estimate above if you expect one.' : 'Confirm a pay date or import your payslip folder above to match the remaining months.'}</p>}
+      <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison unless an exact pay date is stored, because the tax year changes on 6 April.</p>
+    </details>}
+    </div>
+
   return <>
     {derived && (
       <div className="rounded-xl border border-line bg-panel p-3 my-3 space-y-1.5 text-label">
@@ -175,7 +185,7 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
                   taxableYtd: derived.plan.taxableYtd,
                   regularPay: derived.plan.regularPay ?? effectivePlan.regularPay,
                   remainingPays: derived.plan.remainingPays,
-                  ...(derived.plan.payDate && { payDate: derived.plan.payDate }),
+                  payDate: derived.plan.payDate ?? '',
                   ...(!effectivePlan.bonus && derived.plan.bonus && { bonus: derived.plan.bonus }),
                 })
                 setStatus('Updated forecast figures from your confirmed payslips.')
@@ -199,7 +209,7 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
       </div>
     )}
 
-    {projection && effects ? <div aria-live="polite" className="my-3 space-y-3">
+    {projection && effects ? <details className="my-2"><summary className="py-3 font-semibold cursor-pointer">Tax breakdown and pension options</summary><div aria-live="polite" className="my-3 space-y-3">
       <TaxTrapInfographic plan={effectivePlan} slips={ownerSlips} taxYear={year} />
       <div className="bg-fill rounded-xl p-3">
       <p className="text-label my-0">Projected adjusted net income</p>
@@ -232,8 +242,8 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
           <dd className="m-0 text-caption text-muted">£100,000 income test for each parent. Other eligibility rules also apply.</dd>
         </div>
       </dl>
-    </div> : <p className="text-label text-muted">Enter taxable pay to date and your remaining paydays (or import your payslips above) to see a projection.</p>}
-    {!projection && completePayInputs && <p role="status" className="text-label text-neg">Check the amounts and remaining paydays. New nursery sacrifice must fit within the salary and other pay still expected before bonuses.</p>}
+    </div></details> : !warning && <p className="text-label text-muted">Enter taxable pay to date and your remaining paydays (or import your payslips above) to see a projection.</p>}
+    {!warning && !projection && completePayInputs && <p role="status" className="text-label text-neg">Check the amounts and remaining paydays. New nursery sacrifice must fit within the salary and other pay still expected before bonuses.</p>}
     <details className="my-3 border-y border-line py-2">
       <summary className="min-h-[44px] py-2 cursor-pointer font-semibold">What changes at each income threshold?</summary>
       <dl className="text-label space-y-2">
@@ -273,20 +283,14 @@ function TrackerForm({ year, ownerSlips, savedPlan, effectivePlan, derived, effe
     </div>}
     {effectivePlan.payDate && <p className="text-caption text-muted">Latest payslip dated {effectivePlan.payDate.split('-').reverse().join('/')}</p>}
     <p className="text-caption text-muted">Use £0 for any totals you know are zero. The projection treats blank extra income and relief as £0.</p>
-    {incomeFields.map(field => <div key={field}><label className="block border-t border-line py-2">
-      <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
-      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({ [field]: e.target.value })} />
-      <span className="text-caption text-muted">{copy[field][1]}</span>
-      {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
-    </label>
-    {field === 'bonus' && <div className="bg-fill rounded-xl p-3 mb-3 text-label">
-      <p className="font-semibold mt-0">Bonuses in the same remaining months last tax year</p>
-      {bonusHistory.length > 0 ? <>
-        <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
-        <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
-      </> : <p className="mb-0">{effectivePayThrough ? 'No matching bonuses in confirmed payslips for the remaining months. Enter your estimate above if you expect one.' : 'Confirm a pay date or import your payslip folder above to match the remaining months.'}</p>}
-      <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison unless an exact pay date is stored, because the tax year changes on 6 April.</p>
-    </div>}
-    </div>)}
+    {incomeFields.slice(0, 4).map(renderField)}
+    <details className="border-t border-line">
+      <summary className="py-3 font-semibold cursor-pointer">Other income, interest and tax relief
+        <span className="block text-caption text-muted font-normal">
+          {incomeFields.slice(4).some(field => Number(effectivePlan[field])) ? 'Adjustments included' : 'No adjustments included'}
+        </span>
+      </summary>
+      {incomeFields.slice(4).map(renderField)}
+    </details>
   </>
 }

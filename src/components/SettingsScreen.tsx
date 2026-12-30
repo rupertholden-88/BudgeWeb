@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { people, personName, trackingEnabled, salaryCandidates, isSalary } from '@/lib/salaryTracking'
 import BudgeGuide from './BudgeGuide'
 import { Check, KeyRound, Plus } from 'lucide-react'
 import { useApiKey } from '@/hooks/useApiKey'
@@ -186,6 +187,31 @@ export default function SettingsScreen({ budget, onToast }: { budget: BudgetHook
           These names appear throughout Budge. Sign in to sync them across devices.
         </p>
       </div>
+
+      <section className="card py-3 px-4 mb-3">
+        <h2 className="text-body m-0">Salary tracking</h2>
+        <p className="text-label text-muted my-1">Show payslips and the £100k tax forecast for each person. Switching off keeps their budget and saved records.</p>
+        {people.map(owner => {
+          const enabled = trackingEnabled(data, owner)
+          const choices = salaryCandidates(data, owner)
+          const name = personName(data, owner)
+          return <div key={owner} className="border-t border-line">
+            <label className="flex items-center justify-between min-h-[48px] gap-2 font-semibold">
+              {name}
+              <input type="checkbox" role="switch" aria-label={name + ' salary tracking'} checked={enabled}
+                className="w-10 h-6 rounded-full appearance-none bg-muted checked:bg-ink p-1 cursor-pointer before:block before:rounded-full before:bg-bg before:w-4 before:h-4 checked:before:translate-x-4"
+                onChange={e => budget.setSalaryTracking(owner, e.target.checked)} />
+            </label>
+            {enabled && (choices.length ? <details open={!choices.some(({item}) => isSalary(item))}>
+              <summary className="min-h-[44px] py-2 text-label cursor-pointer">Choose salary entries</summary>
+              {choices.map(({catKey, item}) => <label key={catKey + ':' + item.id} className="flex gap-2 items-center min-h-[44px]">
+                <input type="checkbox" checked={isSalary(item)} onChange={e => budget.setSalaryEntry(catKey, item.id, e.target.checked)} />
+                {item.label}
+              </label>)}
+            </details> : <p className="text-label">Add a salary under personal income in Budget.</p>)}
+          </div>
+        })}
+      </section>
 
       <div className="card py-1 px-4 mb-3">
         <div className="text-label font-semibold uppercase tracking-label text-muted py-2.5 pb-1">Household</div>

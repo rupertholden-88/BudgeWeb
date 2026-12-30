@@ -15,6 +15,7 @@ export type DebtType = 'CREDIT_CARD' | 'PERSONAL_LOAN' | 'CAR_FINANCE' | 'MORTGA
  */
 export interface LineItem { id: string; label: string; amount: number; priority: SpendingPriority; renewalDate?: string; autoRenews?: boolean; sharedContribution?: boolean; insuranceProvider?: string; insuranceCoverAmount?: number; propertyId?: string
   payslips?: Payslip[]
+  salaryEntry?: boolean
   /** Overrides Budge's guess of whether this is a subscription or contract (shown on Renewals). */
   recurring?: 'subscription' | 'contract' | 'none'
   /** Chosen icon (a key of ITEM_ICONS); otherwise guessed from the name. */
@@ -322,6 +323,7 @@ export interface IsaRecord {
 }
 export type JointSplit = { mode: 'equal' | 'income' } | { mode: 'custom'; firstPercent: number }
 export interface BudgetData { jointSplit?: JointSplit; childcarePlans?: IncomePlans; isaRecords?: IsaRecord[]; categories: Category[]; savingsHistory: SavingsSnapshot[]; spendHistory: SpendSnapshot[]; debts: Debt[]; savedAt: string; nameNiamh: string; nameRupert: string; nameJoint: string; financialHealth?: FinancialHealthCache | null; financialHealthUsage?: FinancialHealthUsage | null; bornNiamh?: string; bornRupert?: string; dependants?: Dependant[]; properties?: Property[]
+  salaryTracking?: { NIAMH?: boolean; RUPERT?: boolean }
   /** Annual gross salary — optional, lets pension contributions be judged against the gross-based 8% minimum. */
   grossNiamh?: number; grossRupert?: number
   /** Day of the month take-home pay lands (1-31). Shared fallback from before paydays were per person. */

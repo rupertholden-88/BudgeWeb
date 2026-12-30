@@ -1,6 +1,7 @@
 'use client'
 
 import TaxYearIncomeTracker, { type UpdateChildcarePlan } from './TaxYearIncomeTracker'
+import { salaries, trackingEnabled, personName } from '@/lib/salaryTracking'
 import PayslipReview from './PayslipReview'
 import type { Payslip } from '@/lib/payslip'
 import { useState } from 'react'
@@ -112,9 +113,7 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
   const assets = Array.isArray(snapshot?.assets) ? snapshot.assets : []
   const pensions = assets.filter(a => a.type === 'PENSION')
   const mortgages = data.debts.filter(d => d.type === 'MORTGAGE' && d.currentBalance > 0)
-  const incomeEntries = data.categories
-    .filter(c => c.type === 'INCOME' && c.owner === owner)
-    .flatMap(c => c.items.map(item => ({ catKey: c.key, catLabel: c.label, item })))
+  const incomeEntries = salaries(data, owner)
   const [selectedIncomeIdx, setSelectedIncomeIdx] = useState(0)
   const activeIncome = incomeEntries[selectedIncomeIdx] ?? incomeEntries[0]
   return <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
@@ -127,16 +126,16 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
     {activeIncome && onSavePayslip && onSavePayslipBatch && (
       <div className="panel mb-4 px-4 py-2">
         {incomeEntries.length > 1 && (
-          <label className="block text-label font-medium my-2">Income entry
+          <label className="block text-label font-medium my-2">Salary
             <select className={`${inputClass} block mt-1 w-full sm:max-w-xs`} value={selectedIncomeIdx} onChange={e => setSelectedIncomeIdx(Number(e.target.value))}>
-              {incomeEntries.map((entry, idx) => <option key={`${entry.catKey}:${entry.item.id}`} value={idx}>{entry.item.label} ({entry.catLabel})</option>)}
+              {incomeEntries.map((entry, idx) => <option key={`${entry.catKey}:${entry.item.id}`} value={idx}>{entry.item.label}</option>)}
             </select>
           </label>
         )}
         <PayslipReview
           key={`${owner}:${activeIncome.catKey}:${activeIncome.item.id}`}
           history={activeIncome.item.payslips ?? []}
-          income={activeIncome.item.label}
+          income={personName(data, owner) + ' · ' + activeIncome.item.label}
           currentAmount={activeIncome.item.amount}
           onSave={(slip, apply) => onSavePayslip(activeIncome.catKey, activeIncome.item.id, slip, apply)}
           onSaveBatch={(slips, applyLatest) => onSavePayslipBatch(activeIncome.catKey, activeIncome.item.id, slips, applyLatest)}
@@ -145,7 +144,7 @@ export default function AdvisorScreen({ data, owner, onSelectOwner, onRecordIsa,
         />
       </div>
     )}
-    <TaxYearIncomeTracker data={data} owner={owner} onUpdate={onUpdateChildcare} />
+    {trackingEnabled(data, owner) && <TaxYearIncomeTracker key={owner} data={data} owner={owner} onUpdate={onUpdateChildcare} />}
     <div className={`grid items-start gap-4 ${pensions.length || mortgages.length ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : 'max-w-[640px]'}`}>
       <div className={panel}>
         <IsaTracker key={owner + year} records={records} owner={owner} year={year} onRecord={onRecordIsa} />
