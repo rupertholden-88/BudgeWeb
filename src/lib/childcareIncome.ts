@@ -2,6 +2,9 @@ export const incomeLimit = 10_000_000
 export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'bonus', 'extraPay', 'nurserySacrifice', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
 export type IncomeField = typeof incomeFields[number]
 export type IncomePlan = Partial<Record<IncomeField, string>> & {
+  bonusDeadline?: string
+  bonusBuffer?: string
+  eligibleBonus?: string
   payDate?: string
   checkedThrough?: string
   /** Whether taxable pay to date came from a payslip sync/import or a typed multi-job total. */
@@ -163,4 +166,29 @@ export function previousBonuses(
     totals.set(slip.month, (totals.get(slip.month) ?? 0) + Math.round(amount * 100))
   }
   return Array.from(totals, ([month, pence]) => ({ month, pence })).sort((a, b) => a.month.localeCompare(b.month))
+}
+
+/** Model one election against the annual forecast, which already includes the whole bonus.
+ * Work in pence and round any fractional penny of required sacrifice upwards. */
+export function bonusSplit(plan: IncomePlan, projection: ReturnType<typeof projectIncome>) {
+  const bonus = toPence(plan.bonus ?? '')
+  const buffer = toPence(plan.bonusBuffer || '0')
+  const eligible = plan.eligibleBonus ? toPence(plan.eligibleBonus) : bonus
+  if (buffer == null || buffer >= incomeLimit) return { error: 'Enter a margin from £0 to £99,999.99.' }
+  if (bonus == null || !bonus || !projection) return null
+  if (eligible == null || eligible > bonus) return { error: 'The eligible amount must be between £0 and the expected bonus total.' }
+  const target = incomeLimit - buffer
+  const required = Math.max(0, Math.ceil(projection.adjusted - target))
+  const pension = Math.min(eligible, required)
+  const after = projection.adjusted - pension
+  return { bonus, target, pension, cash: bonus - pension, after, shortfall: required - pension }
+}
+
+export function electionTiming(deadline: string | undefined, year: number, today: string) {
+  if (today > (year + 1) + '-04-05') return 'closed'
+  if (!deadline) return 'unknown'
+  const date = new Date(deadline + 'T12:00:00Z')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || !Number.isFinite(+date) ||
+      date.toISOString().slice(0,10) !== deadline || deadline > (year + 1) + '-04-05') return 'invalid'
+  return today === deadline ? 'today' : today > deadline ? 'past' : 'upcoming'
 }

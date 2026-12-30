@@ -84,3 +84,37 @@ test('payslip month comes from printed pay dates or explicit periods', () => {
   assert.equal(model.payslipTaxFields('Payslip Date 25 March 2027').date, '2027-03-25')
   assert.equal(model.payslipTaxFields('AA1 1AA Taxable Pay YTD £40,900.00').amount, '40900.00')
 })
+
+test('bonus election uses the annual forecast once, caps eligible pay and preserves pennies', () => {
+  const split = patch => {
+    const plan = { taxableYtd:'96000', remainingPays:'0', bonus:'10000', ...patch }
+    return model.bonusSplit(plan,model.projectIncome(plan))
+  }
+  assert.deepEqual(split({}), {bonus:1000000,target:10000000,pension:600000,cash:400000,after:10000000,shortfall:0})
+  assert.equal(split({bonus:'4000'}).pension,0)
+  assert.equal(split({bonus:'4000.01'}).pension,1)
+  assert.equal(split({bonus:'3500'}).cash,350000)
+  assert.equal(split({bonusBuffer:'500'}).pension,650000)
+  assert.equal(split({otherIncome:'400',bonusBuffer:'500'}).cash,310000)
+  assert.equal(split({eligibleBonus:'5000'}).shortfall,100000)
+  assert.equal(split({eligibleBonus:'0'}).pension,0)
+  assert.equal(split({taxableYtd:'101000'}).shortfall,100000)
+  assert.equal(split({pensionNet:'0.01'}).cash,400001)
+  assert.ok(split({eligibleBonus:'11000'}).error)
+  assert.ok(split({bonusBuffer:'-1'}).error)
+  assert.equal(split({taxableYtd:''}),null)
+  assert.equal(split({bonus:'0',taxableYtd:'106000'}),null)
+  assert.equal(model.bonusSplit({bonus:'1000'},null),null)
+})
+
+test('HR dates are employer supplied, including before tax year and around roll-over', () => {
+  const timing = d => model.electionTiming(d,2026,'2027-02-01')
+  assert.equal(timing(undefined),'unknown')
+  assert.equal(timing('2027-02-01'),'today')
+  assert.equal(timing('2027-01-31'),'past')
+  assert.equal(timing('2027-03-01'),'upcoming')
+  assert.equal(timing('2027-02-30'),'invalid')
+  assert.equal(timing('2027-04-06'),'invalid')
+  assert.equal(model.electionTiming('2026-03-18',2026,'2026-03-10'),'upcoming')
+  assert.equal(model.electionTiming('',2026,'2027-04-06'),'closed')
+})

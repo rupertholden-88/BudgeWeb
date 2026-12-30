@@ -10,6 +10,7 @@ import type { BudgetData } from '@/lib/models'
 import { plural } from '@/lib/models'
 import type { Payslip } from '@/lib/payslip'
 import { salaryForecast } from '@/lib/salaryTracking'
+import BonusElection from './BonusElection'
 import TaxTrapInfographic from './TaxTrapInfographic'
 
 export type UpdateChildcarePlan = (owner: Parent, year: number, patch: IncomePlan) => void
@@ -173,14 +174,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
       <span className="text-caption text-muted">{copy[field][1]}</span>
       {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
     </label>
-    {field === 'bonus' && <details className="mb-3 text-label">
-      <summary className="font-semibold py-3 cursor-pointer">Compare last year’s bonuses</summary>
-      {bonusHistory.length > 0 ? <>
-        <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
-        <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
-      </> : <p className="mb-0">{effectivePayThrough ? 'No matching bonuses in confirmed payslips for the remaining months. Enter your estimate above if you expect one.' : 'Confirm a pay date or import your payslip folder above to match the remaining months.'}</p>}
-      <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison unless an exact pay date is stored, because the tax year changes on 6 April.</p>
-    </details>}
+
     </div>
 
   const payslipSummary = derived && (
@@ -242,6 +236,16 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
         setStatus('Pay to date updated. Recheck remaining paydays, regular pay and bonuses still due.')
       }}>Use checked pay to date</button>
     </div>}
+    <BonusElection plan={effectivePlan} year={year} projection={projection} update={update}
+      inferred={!savedPlan.bonus && !!derived?.plan.bonus} />
+    <details className="mb-3 text-label">
+      <summary className="font-semibold py-3 cursor-pointer">Compare last year’s bonuses</summary>
+      {bonusHistory.length > 0 ? <>
+        <ul className="pl-4">{bonusHistory.map(({ month, pence }) => <li key={month}>{new Date(month + '-15T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} · {money(pence)}</li>)}</ul>
+        <button type="button" className={button + ' border border-line'} onClick={() => update({ bonus: (bonusHistory.reduce((sum, value) => sum + value.pence, 0) / 100).toFixed(2) })}>Use last year’s recorded total as estimate</button>
+      </> : <p className="mb-0">{effectivePayThrough ? 'No matching bonuses in confirmed payslips for the remaining months. Enter your estimate above if you expect one.' : 'Confirm a pay date or import your payslip folder above to match the remaining months.'}</p>}
+      <p className="text-caption mb-0">Uses confirmed payslips for this person. April is excluded from this comparison unless an exact pay date is stored, because the tax year changes on 6 April.</p>
+    </details>
     <p className="life-note my-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
     {!warning && payslipSummary}
 
@@ -319,7 +323,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
     </div>}
     {effectivePlan.payDate && <p className="text-caption text-muted">Latest payslip dated {effectivePlan.payDate.split('-').reverse().join('/')}</p>}
     <p className="text-caption text-muted">Use £0 for any totals you know are zero. The projection treats blank extra income and relief as £0.</p>
-    {!warning && incomeFields.slice(0, 4).map(renderField)}
+    {!warning && incomeFields.slice(0, 3).map(renderField)}
     <details className="border-t border-line">
       <summary className="py-3 font-semibold cursor-pointer">Other income, interest and tax relief
         <span className="block text-caption text-muted font-normal">
