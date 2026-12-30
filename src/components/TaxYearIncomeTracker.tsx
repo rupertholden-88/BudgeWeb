@@ -34,9 +34,11 @@ const fmtYm = (ym: string) => {
 const input = 'block w-full min-h-[44px] rounded-lg bg-fill px-3 py-2 mt-1'
 const button = 'min-h-[44px] rounded-xl bg-fill px-3 py-2 font-semibold cursor-pointer disabled:opacity-50'
 
-export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline }: { inline?: boolean; data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
+export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, selectedYear, onYearChange }: { selectedYear?: number; onYearChange?: (year: number) => void; inline?: boolean; data: BudgetData; owner: Parent; onUpdate: UpdateChildcarePlan }) {
   const currentYear = ukTaxYear()
-  const [year, setYear] = useState(currentYear)
+  const [localYear, setLocalYear] = useState(currentYear)
+  const year = selectedYear ?? localYear
+  const setYear = onYearChange ?? setLocalYear
   const name = owner === 'NIAMH' ? data.nameNiamh || 'Person 1' : data.nameRupert || 'Person 2'
   const { savedPlan, ownerSlips, derived, effectivePlan, projection, warning, latest, checks } = salaryForecast(data, owner, year)
   const effectivePayThrough = effectivePlan.payDate || derived?.toMonth || ''
@@ -49,13 +51,17 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline }: 
   const years = Array.from(new Set([currentYear, currentYear - 1, year, ...slipYears, ...Object.keys(data.childcarePlans?.[owner] ?? {}).map(Number)])).sort((a, b) => b - a)
 
   const form = <>
-    {warning && <p className="text-label font-semibold">{warning}</p>}
-    {projection && checks.length > 0 && <p className="text-label font-semibold">Review before relying on this estimate — {checks.join(', ')}.</p>}
-    <p className="text-label text-muted">Check both partners separately for childcare. Include taxable benefits and savings interest, even within the savings allowance. Budget interest is not added automatically. Count each item once.</p>
-    <label className="block my-3">Tax year<select className={input + ' sm:max-w-xs'} value={year} onChange={e => setYear(Number(e.target.value))}>
-      {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
-    </select></label>
-    <p className="text-label text-muted">6 April {year} to 5 April {year + 1}</p>
+    {!inline && warning && <p className="text-label font-semibold">{warning}</p>}
+    {!inline && projection && checks.length > 0 && <p className="text-label font-semibold">Review before relying on this estimate — {checks.join(', ')}.</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2">
+      <label className="flex items-center gap-2 text-label font-semibold">Tax year
+        <select className="min-h-[44px] px-2 rounded-xl bg-fill text-body" value={year} onChange={e => setYear(Number(e.target.value))}>
+          {years.map(y => <option key={y} value={y}>{y}/{String(y + 1).slice(2)}</option>)}
+        </select>
+      </label>
+      <span className="life-note">6 Apr {year} – 5 Apr {year + 1}</span>
+    </div>
+    <p className="life-note mt-0 mb-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
     <TrackerForm
       key={owner + ':' + year}
       year={year}
@@ -178,7 +184,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
         <input className={input + ' bg-panel'} inputMode="decimal" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} />
       </label>
       <p className="text-caption">Use the cumulative taxable figure through {latest ? fmtYm(latest) : 'your latest payday'}. Check for previous jobs already included. Do not use take-home pay.</p>
-      <button type="button" disabled={toPence(verifiedAmount) == null} className={button + ' bg-panel'} onClick={() => {
+      <button type="button" disabled={toPence(verifiedAmount) == null} className="w-full min-h-[44px] rounded-xl bg-ink text-on-ink px-3 py-2 font-semibold disabled:opacity-50" onClick={() => {
         update({ taxableYtd: verifiedAmount, checkedThrough: latest || year + '-04', payDate: derived?.plan.payDate || '',
           remainingPays: '' })
         setVerifiedAmount('')

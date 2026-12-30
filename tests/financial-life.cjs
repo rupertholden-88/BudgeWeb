@@ -72,7 +72,7 @@ test('home distinguishes new, surplus and shortfall plans', () => {
   assert.doesNotMatch(render(), /£100k forecast/)
   const year = load('advisor').ukTaxYear()
   data.childcarePlans = { RUPERT: { [year]: { taxableYtd: '96800', remainingPays: '0' } } }
-  assert.match(render(), /£3,200 below £100k/)
+  assert.match(render().replace(/<[^>]+>/g, ""), /£3,200 below £100k/)
   data.salaryTracking = { RUPERT: false }
   assert.doesNotMatch(render(), /£100k forecast/)
 })
