@@ -44,8 +44,8 @@ function printedMonth(name: string) {
 
 const datePattern = '(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*(?:\\d{4}|\\d{2})|\\d{1,2}(?:st|nd|rd|th)?(?:\\s+|\\s*[/.-]\\s*)[A-Za-z]{3,9}\\.?(?:\\s+|\\s*[/.-]\\s*)(?:\\d{4}|\\d{2}))'
 const singleDateRe = new RegExp(datePattern + '(?!\\d)', 'gi')
-const payDateLabelRe = /\b(?:pay(?:ment)?\s+date|date\s+(?:paid|of\s+payment)|process(?:ing)?\s+date|tax\s+date)\b/i
-const otherDateLabelRe = /\b(?!pay(?:ment)?\b|process(?:ing)?\b|tax\b)[a-z]+\s+date\b/i
+const payDateLabelRe = /\b(?:payslip\s+date|pay(?:ment)?\s+date|date\s+(?:paid|of\s+payment)|process(?:ing)?\s+date|tax\s+date)\b/i
+const otherDateLabelRe = /\b(?!payslip\b|pay(?:ment)?\b|process(?:ing)?\b|tax\b)[a-z]+\s+date\b/i
 
 function parsePrintedDate(raw: string): string | null {
   const trimmed = raw.trim()
@@ -66,11 +66,11 @@ function scanPayslip(text: string) {
   const candidates = new Set<string>()
   const dates = new Set<string>()
   const lines = text.split(/\r?\n/)
-  const inlineDateRe = new RegExp('\\b(?:pay(?:ment)?\\s+date|date\\s+(?:paid|of\\s+payment)|process(?:ing)?\\s+date|tax\\s+date)\\s*:?\\s*(' + datePattern + ')(?!\\d)', 'i')
+  const inlineDateRe = new RegExp('\\b(?:payslip\\s+date|pay(?:ment)?\\s+date|date\\s+(?:paid|of\\s+payment)|process(?:ing)?\\s+date|tax\\s+date)\\s*:?\\s*(' + datePattern + ')(?!\\d)', 'i')
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    const match = line.match(/^\s*(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
+    const match = line.match(/(?:^|\s)(?:taxable (?:pay|gross)\s+(?:to date|(?:year[ -]to[ -]date)|ytd)|(?:ytd|year[ -]to[ -]date)\s+taxable (?:pay|gross)|taxable (?:pay|gross)\s*\((?:ytd|to date)\))\s*[:£\s]*([\d,]+\.\d{2})\s*$/i)
     const amount = match?.[1].replace(/,/g, '')
     if (amount && toPence(amount) != null) candidates.add(amount)
     const dateLine = line.replace(/^\s*your take[ -]home pay is\s+(?:£|GBP)\s*[\d,]+\s*\.\s*\d{2}\s+for\s+/i, 'Pay date ')

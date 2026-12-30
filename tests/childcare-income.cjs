@@ -80,4 +80,7 @@ test('payslip month comes from printed pay dates or explicit periods', () => {
   assert.equal(model.payslipPayMonth('Pay date 24/12/2026\nPay period: November 2026'), '2026-12')
   assert.equal(model.payslipPayMonth('Pay date 24/12/2026\nPay date 26/11/2026'), '')
   assert.equal(model.payslipPayMonth('Income year 2026\nInvoice date 24/12/2026'), '')
+  assert.equal(model.payslipPayMonth('Payslip Date 25 December 2026 Tax Code 1257L'), '2026-12')
+  assert.equal(model.payslipTaxFields('Payslip Date 25 March 2027').date, '2027-03-25')
+  assert.equal(model.payslipTaxFields('AA1 1AA Taxable Pay YTD £40,900.00').amount, '40900.00')
 })

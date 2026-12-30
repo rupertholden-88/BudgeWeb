@@ -2,8 +2,9 @@
 export async function readPayslipPdf(file: File, report: (message: string) => void, forceOcr = false) {
   if (!file.size || file.size > 20 * 1024 * 1024) throw new Error('Choose a PDF up to 20 MB.')
   const pdfjs = await import('pdfjs-dist')
-  const assets = new URL('/payslip-reader/', window.location.origin)
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', assets).href
+  const origin = typeof window !== 'undefined' ? window.location?.origin ?? '' : ''
+  const assets = /^https?:/i.test(origin) ? new URL('/payslip-reader/', origin) : undefined
+  if (assets) pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', assets).href
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false })
   let ocr: Awaited<ReturnType<typeof import('tesseract.js').createWorker>> | undefined
   try {
@@ -26,6 +27,7 @@ export async function readPayslipPdf(file: File, report: (message: string) => vo
         continue
       }
       report('Reading scan with OCR on this device…')
+      if (!assets) throw new Error('Scan reader unavailable')
       if (!ocr) {
         const { createWorker } = await import('tesseract.js')
         // Language-data failures can reach the error handler without ever
