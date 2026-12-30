@@ -1,3 +1,4 @@
+import { BonusDeadline } from './BonusElection'
 import { ChevronRight, CircleAlert } from 'lucide-react'
 import type { BudgetData } from '@/lib/models'
 import { incomeLimit, type Parent } from '@/lib/childcareIncome'
@@ -62,5 +63,7 @@ export default function SalaryIndicator({ data, owner, onOpen, expanded, selecte
       <span className="life-note">{warning || (!effectivePlan.taxableYtd ? 'Add a payslip or enter taxable pay.' :
         !effectivePlan.remainingPays ? 'Enter the number of paydays remaining.' : 'Check your remaining pay and adjustments.')}</span>
     </>}
+    {!expanded && (Number(effectivePlan.bonus) > 0 || effectivePlan.bonusDeadline) &&
+      <BonusDeadline plan={effectivePlan} year={year} />}
   </button>
 }

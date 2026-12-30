@@ -56,7 +56,7 @@ test('home distinguishes new, surplus and shortfall plans', () => {
     }).outputText
     const views = {}
     new Function('exports', 'require', output)(views, name => name === '@/lib/itemIcons' ? { ItemIcon: () => null }
-      : name === './SalaryIndicator' ? component('SalaryIndicator')
+      : name === './SalaryIndicator' || name === './BonusElection' ? component(name.slice(2))
       : name === './PayslipReview' || name === './TaxYearIncomeTracker' ? { default: () => null }
       : name.startsWith('@/lib/') ? load(name.slice(6)) : require(name))
     return views
