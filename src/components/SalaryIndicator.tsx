@@ -17,7 +17,7 @@ function ThresholdBar({ adjusted }: { adjusted: number }) {
       <span className="block h-full rounded-l-full bg-ink" style={{width: Math.min(marker, position) + '%'}} />
       {over && <span className="absolute top-0 h-full rounded-r-full bg-neg" style={{left: marker + '%', width: position - marker + '%'}} />}
       <span className="absolute -top-1 h-4 w-0.5 bg-ink" style={{left: marker + '%'}}>
-        <span className="absolute top-4 -translate-x-1/2 text-caption font-semibold">£100k</span>
+        <span className="absolute top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-caption font-semibold">£100k</span>
       </span>
       <span className={`absolute -top-0.5 w-3 h-3 rounded-full -translate-x-1/2 ring-2 ring-panel ${over ? 'bg-neg' : 'bg-ink'}`} style={{left: position + '%'}} />
     </span>
@@ -53,7 +53,9 @@ export default function SalaryIndicator({ data, owner, onOpen, expanded, selecte
       </>}
       {checks.length > 0 && <span className="flex items-start gap-1.5 text-label font-semibold mt-1.5">
         <CircleAlert className="text-warn shrink-0" size={16} aria-hidden="true" />
-        {expanded ? 'Check ' + checks.join(', ') + '.' : review}
+        {expanded ? <span>{checks.map(check => <span key={check} className="block">
+          {check.startsWith('no ') ? check[0].toUpperCase() + check.slice(1) + '.' : 'Review ' + check + '.'}
+        </span>)}</span> : review}
       </span>}
     </> : <>
       <span className="block life-title !text-[23px] my-1">Forecast incomplete</span>

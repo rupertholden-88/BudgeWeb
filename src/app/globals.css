@@ -737,3 +737,18 @@ main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); 
 
 .picture-mat { background: #f5eddd; box-shadow: inset 0 0 0 1px #54391312; }
 [data-theme="dark"] .picture-mat { background: #292a29; box-shadow: inset 0 0 0 1px #dec8a840; }
+
+/* Use a consistent disclosure arrow on mobile, including iOS. */
+.income-history summary { list-style: none; }
+.income-history summary::-webkit-details-marker { display: none; }
+.income-history summary::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 10px 2px 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.income-history details[open] > summary::before { transform: rotate(45deg); }

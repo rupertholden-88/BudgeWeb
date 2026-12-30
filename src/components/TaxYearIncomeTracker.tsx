@@ -61,7 +61,7 @@ export default function TaxYearIncomeTracker({ data, owner, onUpdate, inline, se
       </label>
       <span className="life-note">6 Apr {year} – 5 Apr {year + 1}</span>
     </div>
-    <p className="life-note mt-0 mb-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
+
     <TrackerForm
       key={owner + ':' + year}
       year={year}
@@ -183,7 +183,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
       <label className="block text-label font-semibold">Taxable pay to date across all jobs (£)
         <input className={input + ' bg-panel'} inputMode="decimal" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} />
       </label>
-      <p className="text-caption">Use the cumulative taxable figure through {latest ? fmtYm(latest) : 'your latest payday'}. Check for previous jobs already included. Do not use take-home pay.</p>
+      <p className="text-caption my-2.5">Use the cumulative taxable figure through {latest ? fmtYm(latest) : 'your latest payday'}. Check for previous jobs already included. Do not use take-home pay.</p>
       <button type="button" disabled={toPence(verifiedAmount) == null} className="w-full min-h-[44px] rounded-xl bg-ink text-on-ink px-3 py-2 font-semibold disabled:opacity-50" onClick={() => {
         update({ taxableYtd: verifiedAmount, checkedThrough: latest || year + '-04', payDate: derived?.plan.payDate || '',
           remainingPays: '' })
@@ -191,6 +191,7 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
         setStatus('Pay to date updated. Recheck remaining paydays, regular pay and bonuses still due.')
       }}>Use checked pay to date</button>
     </div>}
+    <p className="life-note my-2">Check each partner separately. Include taxable benefits and savings interest once, even within the savings allowance. Budget interest isn’t added automatically.</p>
     {derived && (
       <div className="rounded-xl border border-line bg-panel p-3 my-3 space-y-1.5 text-label">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,7 +227,8 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
         </p>
         {derived.missingMonths.length > 0 && derived.source === 'summed-slips' && (
           <p className="text-caption text-warn font-medium m-0">
-            Note: no payslip is recorded for {derived.missingMonths.map(fmtYm).join(', ')} — import any missing month or add its taxable pay to Taxable employment pay to date below.
+            Missing payslips for {derived.missingMonths.length === 1 ? fmtYm(derived.missingMonths[0]) :
+              <>{plural(derived.missingMonths.length, 'month')} between {fmtYm(derived.missingMonths[0])} and {fmtYm(derived.missingMonths[derived.missingMonths.length - 1])}</>}. Check that cumulative pay covers these months.
           </p>
         )}
       </div>
