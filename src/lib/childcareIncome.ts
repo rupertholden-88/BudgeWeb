@@ -1,7 +1,7 @@
 export const incomeLimit = 10_000_000
 export const incomeFields = ['taxableYtd', 'regularPay', 'remainingPays', 'bonus', 'extraPay', 'nurserySacrifice', 'otherIncome', 'pensionNet', 'giftAidNet', 'grossRelief'] as const
 export type IncomeField = typeof incomeFields[number]
-export type IncomePlan = Partial<Record<IncomeField, string>> & { payDate?: string }
+export type IncomePlan = Partial<Record<IncomeField, string>> & { payDate?: string; checkedThrough?: string }
 export type Parent = 'NIAMH' | 'RUPERT'
 export type IncomePlans = Partial<Record<Parent, Record<number, IncomePlan>>>
 
@@ -28,6 +28,7 @@ export function projectIncome(plan: IncomePlan) {
   const income = ytd + futurePay - nursery + bonus + other
   const relief = (pension + giftAid) * 1.25 + gross
   const adjusted = income - relief
+  if (adjusted < 0) return null
   const headroom = incomeLimit - adjusted
   const headroomBeforeBonus = headroom + bonus
   return { income, relief, adjusted, headroom, headroomBeforeBonus, nursery,

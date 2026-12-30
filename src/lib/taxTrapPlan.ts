@@ -132,7 +132,7 @@ export function buildTaxTrapAnalysis(plan: IncomePlan, slips: Payslip[] | undefi
     : 0
 
   const trajectory: TaxYearTrajectoryPoint[] = []
-  let running = 0
+  let running = elapsedCount === 0 ? ytdPence : 0
   let crossingMonth: string | null = null
   const perMonthRegular = remainingPays > 0 ? Math.round((futureRegularPence + otherPence - projection.relief) / remainingPays) : 0
 
@@ -145,13 +145,13 @@ export function buildTaxTrapAnalysis(plan: IncomePlan, slips: Payslip[] | undefi
       } else {
         running += rawElapsed[i] ?? fillPerMissing
       }
-      const adjustedSoFar = Math.max(0, running - (i === elapsedCount - 1 && remainingPays === 0 ? projection.relief : 0))
+      const adjustedSoFar = i === 11 ? projection.adjusted : running
       if (crossingMonth == null && adjustedSoFar > incomeLimit) crossingMonth = m
       trajectory.push({
         month: m,
         label: shortMonth(m),
-        actual: Math.round(running / 100),
-        projected: i === elapsedCount - 1 ? Math.round(running / 100) : null,
+        actual: running / 100,
+        projected: i === elapsedCount - 1 ? adjustedSoFar / 100 : null,
         hasBonus: Boolean((byMonth.get(m)?.amounts.bonus ?? 0) > 0),
       })
     } else {
@@ -166,7 +166,7 @@ export function buildTaxTrapAnalysis(plan: IncomePlan, slips: Payslip[] | undefi
         month: m,
         label: shortMonth(m),
         actual: null,
-        projected: Math.round(running / 100),
+        projected: running / 100,
         hasBonus: monthBonus > 0,
       })
     }
@@ -186,7 +186,7 @@ export function buildTaxTrapAnalysis(plan: IncomePlan, slips: Payslip[] | undefi
     incomeTaxSavedPence: incomeTaxSavedTo100k(projection.adjusted),
     allowanceRestoredPence: effects.allowanceReduction,
     canCoverBySalarySacrifice: excessPence <= futureRegularPence + bonusPence,
-    crossingMonth,
+    crossingMonth: excessPence > 0 ? crossingMonth : null,
     nextPayMonth,
     remainingMonths,
     trajectory,
@@ -201,6 +201,7 @@ export function sacrificeStartTiming(analysis: TaxTrapAnalysis, monthlyPounds: n
   if (analysis.excessPence <= 0) return { needed: false as const }
   if (!Number.isFinite(monthlyPounds) || monthlyPounds <= 0) return null
   const monthlyPence = Math.round(monthlyPounds * 100)
+  if (monthlyPence < 1) return null
   const monthsNeeded = Math.ceil(analysis.excessPence / monthlyPence)
   if (analysis.remainingPays <= 0) {
     return {

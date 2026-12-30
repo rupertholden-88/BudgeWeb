@@ -273,3 +273,45 @@ test('incomplete monthly pay and overlapping jobs cannot silently understate the
   items.push({id:'2',label:'Second salary',payslips:[slip]})
   assert.equal(forecast().projection,null)
 })
+
+test('monthly payroll estimates are not treated as confirmed YTD and newer pay invalidates review', () => {
+  const { salaryForecast } = load('salaryTracking')
+  const payslips = [
+    {month:'2026-04', payDate:'2026-04-25', amounts:{net:5000,tax:1100,ni:300}},
+    {month:'2026-05', payDate:'2026-05-25', amounts:{net:5500,tax:1300,ni:300,bonus:700}},
+  ]
+  const plan = {}
+  const data = {childcarePlans:{NIAMH:{2026:plan}},categories:[{type:'INCOME',owner:'NIAMH',items:[{label:'Salary',payslips}]}]}
+  const read = () => salaryForecast(data,'NIAMH',2026)
+  assert.equal(read().projection,null)
+  assert.match(read().warning,/detailed payslip/)
+  Object.assign(plan,{taxableYtd:'13900',checkedThrough:'2026-05',remainingPays:'10',regularPay:'8000',bonus:'5500',otherIncome:'600'})
+  assert.equal(read().projection.headroom,0)
+  plan.otherIncome = '600.01'
+  assert.equal(read().projection.headroom,-1)
+  payslips.push({month:'2026-06',amounts:{net:5800}})
+  assert.match(read().warning,/newer payslip/i)
+  assert.equal(read().projection,null)
+})
+
+test('year-end projection includes other income and relief even with no remaining paydays', () => {
+  const { buildTaxTrapAnalysis } = load('taxTrapPlan')
+  const plan = {taxableYtd:'99500',remainingPays:'0',otherIncome:'1000.01',pensionNet:'400'}
+  const result = buildTaxTrapAnalysis(plan,[],2026)
+  assert.equal(result.excessPence,1)
+  assert.equal(result.trajectory.at(-1).projected,100000.01)
+  assert.equal(result.crossingMonth,'2027-03')
+  assert.equal(result.monthlySacrificePence,null)
+  plan.otherIncome = '1000'
+  assert.equal(buildTaxTrapAnalysis(plan,[],2026).crossingMonth,null)
+})
+
+test('a printed cumulative figure is preferred to net pay and blank adjustments are flagged', () => {
+  const { salaryForecast } = load('salaryTracking')
+  const slip = {month:'2026-12',payDate:'2026-12-22',taxableYtd:75000,taxablePay:8000,amounts:{net:4900}}
+  const data = {categories:[{type:'INCOME',owner:'RUPERT',items:[{label:'Salary',payslips:[slip]}]}]}
+  const result = salaryForecast(data,'RUPERT',2026)
+  assert.equal(result.projection.adjusted,9900000)
+  assert.ok(result.checks.includes('no other income entered'))
+  assert.ok(result.checks.includes('no future bonus entered'))
+})

@@ -1,6 +1,6 @@
 import type { BudgetData, LineItem } from './models'
 import { projectIncome, type Parent } from './childcareIncome'
-import { deriveTaxYearPlan, periodTaxablePay } from './payslipHistory'
+import { deriveTaxYearPlan } from './payslipHistory'
 import { ukTaxYear } from './advisor'
 
 export const people = ['NIAMH', 'RUPERT'] as const
@@ -35,16 +35,34 @@ export function salaryForecast(data: BudgetData, owner: Parent, year = ukTaxYear
   const derived = entries.length > 1 ? null : deriveTaxYearPlan(ownerSlips, year)
   const effectivePlan = { ...derived?.plan, ...savedPlan }
 
-  const partial = derived?.source === 'summed-slips' && (derived.missingMonths.length > 0 ||
-    ownerSlips.some(s => (s.payDate ? ukTaxYear(new Date(s.payDate + 'T12:00:00Z')) === year :
-      s.month >= year + '-04' && s.month <= (year + 1) + '-03') && periodTaxablePay(s) == null))
-  const warning = entries.length > 1 && !savedPlan.taxableYtd
-    ? 'Check taxable pay and remaining pay across all jobs.'
-    : partial && (!savedPlan.taxableYtd || savedPlan.taxableYtd === derived?.plan.taxableYtd)
-      ? 'Some taxable pay is missing. Check your year-to-date total.'
-      : derived && savedPlan.payDate && savedPlan.payDate.slice(0, 7) < derived.toMonth
-        ? 'Newer payslips available. Review your forecast.'
-        : null
+  const inYear = ownerSlips.filter(s => s.payDate
+    ? ukTaxYear(new Date(s.payDate + 'T12:00:00Z')) === year
+    : s.month >= year + '-04' && s.month <= (year + 1) + '-03')
+  const latest = inYear.map(s => s.payDate?.slice(0, 7) || s.month).sort().pop()
+  const through = savedPlan.checkedThrough || savedPlan.payDate?.slice(0, 7)
+  const uncertainApril = ownerSlips.some(s => !s.payDate &&
+    (s.month === year + '-04' || s.month === (year + 1) + '-04'))
+  // Legacy plans could copy an inferred total and pay date when editing an unrelated field.
+  const manualTotal = !!savedPlan.taxableYtd && !!savedPlan.checkedThrough
+  let warning: string | null = null
+  if (latest && through && through < latest) {
+    warning = 'A newer payslip is available. Update pay to date, remaining paydays and future bonuses.'
+  } else if (entries.length > 1 && !manualTotal) {
+    warning = 'Enter taxable pay to date and remaining pay across all jobs.'
+  } else if (!manualTotal && derived?.source === 'summed-slips') {
+    warning = 'Check taxable pay to date on your detailed payslip. Monthly estimates can miss taxable benefits or deductions.'
+  } else if (uncertainApril && !manualTotal && derived?.source !== 'printed-ytd') {
+    warning = 'Check the April pay date. Payments before 6 April belong to the previous tax year.'
+  } else if (derived && !manualTotal && savedPlan.taxableYtd && derived.source === 'printed-ytd'
+    && Number(savedPlan.taxableYtd) !== Number(derived.plan.taxableYtd)) {
+    warning = 'Saved pay differs from the latest printed total. Check which figure covers all jobs.'
+  }
   const projection = warning ? null : projectIncome(effectivePlan)
-  return { year, ownerSlips, savedPlan, derived, effectivePlan, projection, warning }
+  const checks: string[] = []
+  if (derived?.source === 'printed-ytd' && !manualTotal) checks.push('imported taxable pay to date')
+  if (derived && !savedPlan.regularPay && Number(effectivePlan.remainingPays) > 0) checks.push('estimated regular pay')
+  if (!savedPlan.bonus) checks.push(derived?.plan.bonus ? 'bonus based on last year' : 'no future bonus entered')
+  if (!effectivePlan.otherIncome) checks.push('no other income entered')
+  if (derived && savedPlan.remainingPays && Number(savedPlan.remainingPays) !== Number(derived.plan.remainingPays)) checks.push('remaining paydays')
+  return { year, ownerSlips, savedPlan, derived, effectivePlan, projection, warning, checks, latest }
 }
