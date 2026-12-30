@@ -102,7 +102,7 @@ async function run() {
     await election.getByText('£1,000',{exact:true}).waitFor()
     await election.getByText(/Ask HR now/).waitFor()
     await election.getByLabel(/HR’s deadline/).fill(current+'-04-06')
-    await election.getByText(/HR deadline/).waitFor()
+    await election.getByText(/HR deadline (passed on|today)/).waitFor()
     await election.getByText('Safety margin and eligible amount').tap()
     await election.getByLabel(/Margin below/).fill('250')
     await election.getByText('£250.01',{exact:true}).waitFor()
