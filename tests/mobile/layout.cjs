@@ -35,6 +35,11 @@ async function check(browser, engine, width, height, dark=false) {
       localStorage.setItem('budge-dark-mode',String(dark))
     }, { data:sample(width === 320), dark })
     await page.goto(url)
+    const landscape = width < 1024 && width > height && height <= 540
+    if (landscape) {
+      // Browsers in device emulation report zero cutout insets.
+      await page.addStyleTag({content: '.app-shell { --left-safe: 32px; --right-safe: 18px; }'})
+    }
     assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /viewport-fit=cover/)
     if (width === 412) {
       // Stress the layout with enlarged text, independent of host system settings.
@@ -71,6 +76,17 @@ async function check(browser, engine, width, height, dark=false) {
         const targets = await nav.locator('button').evaluateAll(nodes => nodes.map(n => [n.offsetWidth, n.offsetHeight]))
         assert.equal(targets.length,4)
         assert.ok(targets.every(([w,h]) => w >= 44 && h >= 44))
+      }
+      if (landscape) {
+        const rail = await nav.boundingBox()
+        const content = await page.locator('main').boundingBox()
+        const first = await nav.locator('button').first().boundingBox()
+        const last = await nav.locator('button').last().boundingBox()
+        assert.ok(rail.x + rail.width <= content.x && first.x >= 32, id)
+        assert.ok(last.y > first.y && last.y + last.height <= height, id)
+        assert.ok(content.y <= 46, id)
+        if (screen === 'Home') assert.equal(content.x + content.width, width, id)
+        else assert.ok(content.x + content.width <= width - 18, id)
       }
       const chromeColour = await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement)
@@ -362,7 +378,7 @@ async function run() {
   assert.ok(['chromium', 'webkit'].includes(engine))
   const browser = await (engine==='webkit' ? webkit : chromium).launch({executablePath:process.env.BROWSER_PATH})
   try {
-    for(const viewport of [[375,667],[393,852],[430,932,true],[412,915],[360,780,true],[768,1024],[1024,768],[844,390],[320,568]]) {
+    for(const viewport of [[375,667],[393,852],[430,932,true],[412,915],[360,780,true],[768,1024],[1024,768],[844,390],[706,313],[568,320,true],[320,568]]) {
       if (!process.env.WIDTHS || process.env.WIDTHS.split(',').includes(String(viewport[0]))) await check(browser, engine, ...viewport)
     }
   } finally { await browser.close() }

@@ -639,10 +639,46 @@ main .screen-enter h1:not(.life-home h1) { font-size: clamp(30px, 8.6vw, 40px); 
   .life-value { font-size: 16px; }
   .wealth-sections { gap: 3px; }
 }
-@media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
-  .app-shell > div > header { padding-block: env(safe-area-inset-top) 0; }
-  .app-shell > div > header > div { min-height: 46px; }
-  .app-shell nav[aria-label="Main navigation"] button { min-height: 46px; flex-direction: row; gap: 8px; }
+/* Short landscape phones keep the primary tabs alongside the scrolling page. */
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 480px) and (max-width: 1023px) {
+  .app-shell {
+    --rail: 84px;
+    --left-safe: env(safe-area-inset-left, 0px);
+    --right-safe: env(safe-area-inset-right, 0px);
+    padding-inline: 0;
+  }
+  .app-content {
+    margin-left: calc(var(--left-safe) + var(--rail));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .app-content > main:not(.home-content), .app-content > .save-notice {
+    margin-right: var(--right-safe);
+  }
+  .app-content > header {
+    padding-block: env(safe-area-inset-top, 0px) 0;
+    padding-right: calc(20px + var(--right-safe));
+  }
+  .app-content > header > div { min-height: 44px; }
+  .app-content > header > div > div:first-child { display: flex; align-items: center; gap: 10px; }
+  .app-content > header .wordmark { font-size: 26px; }
+  .app-content > main .screen-enter h1:not(.life-home h1) { font-size: 28px; }
+  .app-content .people-filter { margin-top: 8px; }
+  .phone-nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--left-safe) + var(--rail));
+    padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)) calc(var(--left-safe) + 6px);
+    border-radius: 0;
+    border-width: 0 1px 0 0;
+    overflow-y: auto;
+  }
+  .phone-nav > div { flex-direction: column; height: 100%; min-height: 204px; justify-content: center; gap: 4px; }
+  .phone-nav button { flex: 1 0 48px; max-height: 74px; min-height: 48px; gap: 2px; padding: 3px 0; border-radius: 14px; }
+  .phone-nav button[aria-current="page"] { background: var(--fill); }
+  .app-shell > [role="status"] { left: calc(var(--rail) + var(--left-safe)); right: var(--right-safe); bottom: max(8px, env(safe-area-inset-bottom)); }
+  .setup-shell .coast-hero { width: 100%; flex-shrink: 0; padding-block: max(12px, env(safe-area-inset-top)) 12px; margin-bottom: 12px; }
+  .setup-shell .coast-art { display: none; }
+  .life-home section:not(.coast-hero) { margin-right: var(--right-safe); }
   .life-home .coast-hero {
     display: grid; align-content: center; grid-template-columns: 39% 61%;
     padding-top: 0; margin-bottom: 12px;

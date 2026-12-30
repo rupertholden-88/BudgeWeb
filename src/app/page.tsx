@@ -183,10 +183,10 @@ export default function HomePage() {
     sync()
     const observer = new MutationObserver(sync)
     observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] })
-    mobile.addEventListener('change', sync)
+    window.addEventListener('resize', sync)
     return () => {
       observer.disconnect()
-      mobile.removeEventListener('change', sync)
+      window.removeEventListener('resize', sync)
     }
   }, [coastHeader, loading])
 
@@ -204,7 +204,7 @@ export default function HomePage() {
     </span>
   )
   const saveNotice = ['conflict', 'failed', 'unsaved'].includes(status) && (
-    <div role="status" className="shrink-0 px-4 text-center text-caption text-ink-2">
+    <div role="status" className="save-notice shrink-0 px-4 text-center text-caption text-ink-2">
       {status === 'conflict' && 'The cloud budget differs. Your edits haven’t synced. '}
       {status === 'failed' && 'Couldn’t sync. '}
       {status === 'unsaved' && 'Couldn’t save on this device. '}
@@ -243,7 +243,7 @@ export default function HomePage() {
   ) : (
     <button onClick={signIn} className="flex items-center gap-1.5 min-h-[44px] text-label text-muted cursor-pointer text-left">
       <User size={14} aria-hidden="true" className="shrink-0" />
-      <span className="whitespace-nowrap"><span className="max-[479px]:sr-only">On this device only · </span><span className="font-semibold text-ink underline underline-offset-2">Back up</span></span>
+      <span className="whitespace-nowrap"><span className="max-[639px]:sr-only">On this device only · </span><span className="font-semibold text-ink underline underline-offset-2">Back up</span></span>
     </button>
   )
 
@@ -318,7 +318,7 @@ export default function HomePage() {
         </div>
       </aside>
 
-      <div className="flex flex-col flex-1 min-w-0 min-h-0">
+      <div className="app-content flex flex-col flex-1 min-w-0 min-h-0">
         <header className={`lg:hidden shrink-0 px-5 pt-[max(12px,env(safe-area-inset-top))] pb-1 ${screen === 'home' ? 'coast-header' : ''}`}>
           <div className="mx-auto w-full max-w-[600px] flex items-center justify-between min-h-[56px]">
             <div><Brand />{saved}</div>
@@ -330,7 +330,7 @@ export default function HomePage() {
         {mortgageId && <MortgagePlanner key={mortgageId} budget={budget} debtId={mortgageId} onClose={() => setMortgageId(null)} />}
 
         <main
-          className="flex-1 min-h-0 overflow-hidden touch-pan-y touch-pinch-zoom"
+          className={`flex-1 min-h-0 overflow-hidden touch-pan-y touch-pinch-zoom ${screen === 'home' ? 'home-content' : ''}`}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -357,7 +357,7 @@ export default function HomePage() {
           </div>
         </main>
 
-        <nav aria-label="Main navigation" className="lg:hidden bg-bg border-t border-line rounded-t-panel shrink-0 pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Main navigation" className="phone-nav lg:hidden bg-bg border-t border-line rounded-t-panel shrink-0 pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto w-full max-w-[640px] flex">
             {PRIMARY.map(({ id, label, Icon }) => (
               <button
