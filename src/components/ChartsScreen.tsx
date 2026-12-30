@@ -18,6 +18,7 @@ import { moneyFlow, yearAhead } from '@/lib/infographics'
 import SafetyNet, { duration } from './SafetyNet'
 import { safetyNet } from '@/lib/runway'
 import JointHistory from './JointHistory'
+import { salaries } from '@/lib/salaryTracking'
 import AnalysisIncomeTracker from './AnalysisIncomeTracker'
 
 type BudgetHook = ReturnType<typeof import('@/hooks/useBudget').useBudget>
@@ -381,7 +382,7 @@ function FinancialHealthCard({ data, totals, user, recordFinancialHealthRun }: {
 }
 
 /** A summary of the household's insurance, with what needs a look; the detail lives on Insurance. */
-export default function ChartsScreen({ budget, showSchedule, setShowSchedule, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { budget: BudgetHook; showSchedule: boolean; setShowSchedule: (open: boolean) => void; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
+export default function ChartsScreen({ focusSalary, onSettings, budget, showSchedule, setShowSchedule, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { focusSalary?: 'NIAMH' | 'RUPERT'; onSettings: () => void; budget: BudgetHook; showSchedule: boolean; setShowSchedule: (open: boolean) => void; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
   // Judge a typical month; the trend line shows this month as it actually is, one-offs included.
   const { data, regularTotals: totals, totals: monthTotals, user, recordFinancialHealthRun } = budget
   const today = new Date().toISOString().slice(0, 7)
@@ -484,8 +485,15 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
   }, [data.spendHistory, monthTotals, today])
 
   const hasHistory = monthlyData.length > 1
+  const recordedPay = useMemo(() => householdPayslipTimeline({
+    ...data, categories: data.categories.flatMap(c => {
+      if (c.type !== 'INCOME' || c.owner === 'JOINT') return []
+      const items = salaries(data, c.owner).filter(s => s.catKey === c.key).map(s => s.item)
+      return [{ ...c, items }]
+    }),
+  }), [data])
   const payTimeline = useMemo(() => {
-    const pts = householdPayslipTimeline(data)
+    const pts = recordedPay
     return pts.map(p => ({
       month: formatMonth(p.month),
       [n1]: p.niamhNet,
@@ -493,12 +501,12 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
       Total: p.totalNet,
       Bonus: p.totalBonus > 0 ? p.totalBonus : null,
     }))
-  }, [data, n1, n2])
+  }, [recordedPay, n1, n2])
   const hasPayTimeline = payTimeline.length > 1
   const bothHavePayslips = useMemo(() => {
-    const pts = householdPayslipTimeline(data)
+    const pts = recordedPay
     return pts.some(p => p.niamhNet != null) && pts.some(p => p.rupertNet != null)
-  }, [data])
+  }, [recordedPay])
 
   // Debt repayments are part of total expenses, so they get a row too —
   // otherwise the percentages can't add up to 100.
@@ -525,6 +533,7 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
       <h1 className="m-0">Insights</h1>
       <div aria-hidden="true" className="chapter-art sunrise" />
     </div>
+    <AnalysisIncomeTracker budget={budget} focus={focusSalary} onSettings={onSettings} />
     {dates.length > 0 && <button className="flex items-center gap-2 min-h-[48px] w-full text-label font-semibold mb-3" onClick={() => setShowSchedule(true)}>
       <CalendarClock size={18} /> Full 60-day schedule <ChevronRight className="ml-auto" size={16} />
     </button>}
@@ -545,7 +554,6 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
       <div className="h-full overflow-y-auto px-5 pt-2 pb-8">
         {heading}
         {safety}
-        <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
         <YearAhead months={calendar} />
         <p className="text-muted text-sm">Add some figures on the Budget tab to see spending and savings insights.</p>
       </div>
@@ -579,7 +587,6 @@ export default function ChartsScreen({ budget, showSchedule, setShowSchedule, on
       </div>
 
       {safety}
-      <AnalysisIncomeTracker budget={budget} onOpenBudget={onOpenBudget} />
 
       <div className="lg:columns-2 lg:gap-5 [&>*]:break-inside-avoid">
       <YearAhead months={calendar} />

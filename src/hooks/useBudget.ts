@@ -294,6 +294,16 @@ export function useBudget() {
     mutate(b => ({ ...b, categories: b.categories.filter(c => c.key !== catKey) }))
   }
 
+  const setSalaryTracking = (owner: Exclude<Owner, 'JOINT'>, enabled: boolean) => {
+    mutate(b => ({ ...b, salaryTracking: { ...b.salaryTracking, [owner]: enabled } }))
+  }
+
+  const setSalaryEntry = (key: string, id: string, salaryEntry: boolean) => {
+    mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== key || c.type !== 'INCOME' ? c : {
+      ...c, items: c.items.map(i => i.id === id ? { ...i, salaryEntry } : i),
+    }) }))
+  }
+
   const setRunwayEssential = (key: string, id: string, runwayEssential: boolean) => {
     mutate(b => ({ ...b, categories: b.categories.map(c => c.key !== key ? c : {
       ...c, items: c.items.map(i => i.id === id ? { ...i, runwayEssential } : i),
@@ -737,7 +747,7 @@ export function useBudget() {
     updateOwnerName, updateBirthMonth, addDependant, updateDependant, renameDependant, removeDependant,
     addCategory, renameCategory, deleteCategory,
     savePayslip, savePayslipBatch, deletePayslip, updateItemPaymentSchedule, setRunwayEssential, updateItemAmount, addItem, addItemWithAmount, resyncInterest, copyForwardAssets, moveAssetsToLastMonth, removeItem, renameItem, updateItemRenewal, toggleItemAutoRenew, updateItemInsurance, toggleItemShared, updateItemProperty, recordFinancialHealthRun,
-    updateGrossIncome, updatePayday, addProperty, updateProperty, updatePropertyEnergy, deleteProperty,
+    setSalaryTracking, setSalaryEntry, updateGrossIncome, updatePayday, addProperty, updateProperty, updatePropertyEnergy, deleteProperty,
     addOneOff, updateOneOff, deleteOneOff, setOneOffDone, savePolicy, removePolicy,
     addAsset, updateAsset, updateAssetFields, deleteAsset,
     addDebt, updateDebt, deleteDebt, combineDebts, updateItemRecurring, updateItemIcon, moveItem, moveItems, applyMoves,
