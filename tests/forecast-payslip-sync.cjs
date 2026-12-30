@@ -18,6 +18,7 @@ function load(name) {
 }
 
 const { salaryForecast } = load('salaryTracking')
+const { projectIncome } = load('childcareIncome')
 const { defaultBudgetData } = load('models')
 
 function salaryData(slips, plan, extraItems = []) {
@@ -177,4 +178,101 @@ test('ambiguous checked totals without a recorded origin still prompt', () => {
   assert.equal(result.projection, null)
   assert.equal(result.effectivePlan.taxableYtd, '40900')
   assert.equal(result.effectivePlan.giftAidNet, '40')
+})
+
+test('typed regular pay and remaining paydays stick while following the payslip', () => {
+  const regular = salaryForecast(salaryData([december], {
+    taxableYtd: '40900.00', remainingPays: '3', regularPay: '5000', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip', regularPayEditedAgainst: '2026-12', ...otherInputs,
+  }), 'NIAMH', 2026)
+  assert.equal(regular.warning, null)
+  assert.equal(regular.effectivePlan.regularPay, '5000')
+  assert.equal(regular.effectivePlan.taxableYtd, '40900.00')
+  assert.equal(regular.projection.adjusted, projectIncome(regular.effectivePlan).adjusted)
+  assert.notEqual(regular.projection.adjusted, projectIncome({ ...regular.effectivePlan, regularPay: '4650.00' }).adjusted)
+  assert.equal(regular.checks.includes('estimated regular pay'), false)
+
+  const remaining = salaryForecast(salaryData([december], {
+    taxableYtd: '40900.00', remainingPays: '1', regularPay: '4650.00', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip', remainingPaysEditedAgainst: '2026-12', ...otherInputs,
+  }), 'NIAMH', 2026)
+  assert.equal(remaining.effectivePlan.remainingPays, '1')
+  assert.ok(remaining.checks.includes('remaining paydays'))
+  assert.ok(remaining.checks.includes('estimated regular pay'))
+})
+
+test('same-month re-import refreshes pay to date and keeps deliberate edits', () => {
+  const data = salaryData([{ ...december, taxableYtd: 41200 }], {
+    taxableYtd: '40900.00', remainingPays: '1', regularPay: '5000', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip',
+    regularPayEditedAgainst: '2026-12', remainingPaysEditedAgainst: '2026-12', ...otherInputs,
+  })
+  const result = salaryForecast(data, 'NIAMH', 2026)
+  assert.equal(result.warning, null)
+  assert.equal(result.effectivePlan.taxableYtd, '41200.00')
+  assert.equal(result.effectivePlan.regularPay, '5000')
+  assert.equal(result.effectivePlan.remainingPays, '1')
+})
+
+test('a newer month replaces deliberate regular pay and remaining payday edits', () => {
+  const data = salaryData([december, january], {
+    taxableYtd: '40900.00', remainingPays: '1', regularPay: '5000', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip',
+    regularPayEditedAgainst: '2026-12', remainingPaysEditedAgainst: '2026-12', ...otherInputs,
+  })
+  const result = salaryForecast(data, 'NIAMH', 2026)
+  assert.equal(result.warning, null)
+  assert.equal(result.effectivePlan.taxableYtd, '45550.00')
+  assert.equal(result.effectivePlan.regularPay, '4650.00')
+  assert.equal(result.effectivePlan.remainingPays, '2')
+})
+
+test('syncing from payslips discards deliberate edits', () => {
+  const data = salaryData([december], {
+    taxableYtd: '40900.00', remainingPays: '3', regularPay: '4650.00', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip',
+    regularPayEditedAgainst: '', remainingPaysEditedAgainst: '', ...otherInputs,
+  })
+  const result = salaryForecast(data, 'NIAMH', 2026)
+  assert.equal(result.effectivePlan.regularPay, '4650.00')
+  assert.equal(result.effectivePlan.remainingPays, '3')
+  assert.equal(result.checks.includes('remaining paydays'), false)
+})
+
+test('cleared or partial regular pay stays visible while following', () => {
+  const cleared = salaryForecast(salaryData([december], {
+    taxableYtd: '40900.00', remainingPays: '3', regularPay: '', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip', regularPayEditedAgainst: '2026-12', ...otherInputs,
+  }), 'NIAMH', 2026)
+  assert.equal(cleared.effectivePlan.regularPay, '')
+  assert.equal(cleared.projection, null)
+
+  const partial = salaryForecast(salaryData([december], {
+    taxableYtd: '40900.00', remainingPays: '3', regularPay: '12.', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ytdSource: 'payslip', regularPayEditedAgainst: '2026-12', ...otherInputs,
+  }), 'NIAMH', 2026)
+  assert.equal(partial.effectivePlan.regularPay, '12.')
+  assert.equal(partial.projection, null)
+})
+
+test('an old synced total that matches the checked payslip follows the next import', () => {
+  const data = salaryData([december, january], {
+    taxableYtd: '40900.00', remainingPays: '3', regularPay: '4650.00', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ...otherInputs,
+  })
+  const result = salaryForecast(data, 'NIAMH', 2026)
+  assert.equal(result.warning, null)
+  assert.equal(result.effectivePlan.taxableYtd, '45550.00')
+  assert.equal(result.effectivePlan.remainingPays, '2')
+})
+
+test('an old checked total that does not match the payslip still prompts', () => {
+  const data = salaryData([december, january], {
+    taxableYtd: '36000', remainingPays: '3', regularPay: '4500', payDate: '2026-12-25',
+    checkedThrough: '2026-12', ...otherInputs,
+  })
+  const result = salaryForecast(data, 'NIAMH', 2026)
+  assert.match(result.warning, /newer payslip/i)
+  assert.equal(result.projection, null)
+  assert.equal(result.effectivePlan.taxableYtd, '36000')
 })

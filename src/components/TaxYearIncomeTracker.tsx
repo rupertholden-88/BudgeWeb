@@ -164,7 +164,12 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
 
   const renderField = (field: IncomeField) => <div key={field}><label className="block border-t border-line py-2">
       <span className="block font-semibold">{copy[field][0]}{field !== 'remainingPays' && ' (£)'}</span>
-      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({ [field]: e.target.value, ...(field === 'taxableYtd' ? { ytdSource: 'typed', ...(latest ? { checkedThrough: latest } : {}) } : {}) })} />
+      <input className={input} inputMode={field === 'remainingPays' ? 'numeric' : 'decimal'} maxLength={13} value={effectivePlan[field] ?? ''} onChange={e => update({
+        [field]: e.target.value,
+        ...(field === 'taxableYtd' ? { ytdSource: 'typed', ...(latest ? { checkedThrough: latest } : {}) } : {}),
+        ...(field === 'regularPay' && (derived?.toMonth || latest) ? { regularPayEditedAgainst: derived?.toMonth || latest } : {}),
+        ...(field === 'remainingPays' && (derived?.toMonth || latest) ? { remainingPaysEditedAgainst: derived?.toMonth || latest } : {}),
+      })} />
       <span className="text-caption text-muted">{copy[field][1]}</span>
       {field === 'nurserySacrifice' && <a className="block text-caption underline mt-1" href="https://www.gov.uk/expenses-and-benefits-childcare/whats-exempt">HMRC workplace nursery exemption</a>}
     </label>
@@ -198,6 +203,8 @@ function TrackerForm({ latest, warning, year, ownerSlips, savedPlan, effectivePl
                   payDate: derived.plan.payDate ?? '',
                   checkedThrough: derived.toMonth,
                   ytdSource: 'payslip',
+                  regularPayEditedAgainst: '',
+                  remainingPaysEditedAgainst: '',
                 })
                 setStatus('Updated forecast figures from your confirmed payslips.')
               }}

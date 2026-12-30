@@ -1,7 +1,8 @@
 import type { BudgetData, LineItem } from './models'
-import { projectIncome, type Parent } from './childcareIncome'
+import { projectIncome, toPence, type IncomePlan, type Parent } from './childcareIncome'
 import { deriveTaxYearPlan } from './payslipHistory'
 import { ukTaxYear } from './advisor'
+import type { Payslip } from './payslip'
 
 export const people = ['NIAMH', 'RUPERT'] as const
 
@@ -27,17 +28,35 @@ export function salaries(data: BudgetData, owner: Parent) {
   return trackingEnabled(data, owner) ? salaryCandidates(data, owner).filter(({item}) => isSalary(item)) : []
 }
 
+function samePrintedPennies(saved: string | undefined, printed: number | undefined) {
+  if (saved == null || printed == null || !Number.isFinite(printed)) return false
+  const pence = toPence(saved)
+  return pence != null && pence === Math.round(printed * 100)
+}
+
+function payslipForMonth(slips: Payslip[], month: string | undefined) {
+  return month ? slips.find(slip => slip.month === month) : undefined
+}
+
 function followPrintedPayslip(
   entries: number,
   derived: ReturnType<typeof deriveTaxYearPlan>,
-  savedPlan: { taxableYtd?: string; checkedThrough?: string; ytdSource?: 'payslip' | 'typed' },
+  savedPlan: IncomePlan,
+  slips: Payslip[],
 ) {
   if (entries !== 1 || derived?.source !== 'printed-ytd') return false
   if (savedPlan.ytdSource === 'typed') return false
   if (savedPlan.ytdSource === 'payslip') return true
-  // Legacy totals without a checked month can be replaced. A checked month with no
-  // recorded origin may be a typed multi-job total, so leave that prompt in place.
-  return !savedPlan.checkedThrough
+  // Legacy totals without a checked month can be replaced.
+  if (!savedPlan.checkedThrough) return true
+  // Live syncs saved taxableYtd and checkedThrough before ytdSource existed.
+  // If that total matches the stored payslip for the checked month, treat it as payslip-sourced.
+  return samePrintedPennies(savedPlan.taxableYtd, payslipForMonth(slips, savedPlan.checkedThrough)?.taxableYtd)
+}
+
+function heldEdit(savedPlan: IncomePlan, field: 'regularPay' | 'remainingPays', month: string | undefined) {
+  const against = field === 'regularPay' ? savedPlan.regularPayEditedAgainst : savedPlan.remainingPaysEditedAgainst
+  return Boolean(month && against === month)
 }
 
 export function salaryForecast(data: BudgetData, owner: Parent, year = ukTaxYear()) {
@@ -46,15 +65,19 @@ export function salaryForecast(data: BudgetData, owner: Parent, year = ukTaxYear
   const savedPlan = data.childcarePlans?.[owner]?.[year] ?? {}
   // A printed year-to-date total may cover just one job. Never combine those automatically.
   const derived = entries.length > 1 ? null : deriveTaxYearPlan(ownerSlips, year)
-  const followPayslip = followPrintedPayslip(entries.length, derived, savedPlan)
+  const followPayslip = followPrintedPayslip(entries.length, derived, savedPlan, ownerSlips)
   const effectivePlan = { ...derived?.plan, ...savedPlan }
+  const holdRegularPay = followPayslip && heldEdit(savedPlan, 'regularPay', derived?.toMonth)
+  const holdRemainingPays = followPayslip && heldEdit(savedPlan, 'remainingPays', derived?.toMonth)
   if (followPayslip && derived) {
     effectivePlan.taxableYtd = derived.plan.taxableYtd
-    effectivePlan.remainingPays = derived.plan.remainingPays
     effectivePlan.checkedThrough = derived.toMonth
     effectivePlan.ytdSource = 'payslip'
-    if (derived.plan.regularPay != null) effectivePlan.regularPay = derived.plan.regularPay
     if (derived.plan.payDate) effectivePlan.payDate = derived.plan.payDate
+    if (holdRemainingPays) effectivePlan.remainingPays = savedPlan.remainingPays
+    else effectivePlan.remainingPays = derived.plan.remainingPays
+    if (holdRegularPay) effectivePlan.regularPay = savedPlan.regularPay
+    else if (derived.plan.regularPay != null) effectivePlan.regularPay = derived.plan.regularPay
   }
 
   const inYear = ownerSlips.filter(s => s.payDate
@@ -84,9 +107,11 @@ export function salaryForecast(data: BudgetData, owner: Parent, year = ukTaxYear
   const projection = warning ? null : projectIncome(effectivePlan)
   const checks: string[] = []
   if (derived?.source === 'printed-ytd' && !manualTotal) checks.push('imported taxable pay to date')
-  if (derived && !savedPlan.regularPay && Number(effectivePlan.remainingPays) > 0) checks.push('estimated regular pay')
+  if (derived && Number(effectivePlan.remainingPays) > 0 && (
+    followPayslip ? !holdRegularPay && Boolean(derived.plan.regularPay) : !savedPlan.regularPay
+  )) checks.push('estimated regular pay')
   if (!savedPlan.bonus) checks.push(derived?.plan.bonus ? 'bonus based on last year' : 'no future bonus entered')
   if (!effectivePlan.otherIncome) checks.push('no other income entered')
-  if (derived && !followPayslip && savedPlan.remainingPays && Number(savedPlan.remainingPays) !== Number(derived.plan.remainingPays)) checks.push('remaining paydays')
+  if (derived && effectivePlan.remainingPays && Number(effectivePlan.remainingPays) !== Number(derived.plan.remainingPays)) checks.push('remaining paydays')
   return { year, ownerSlips, savedPlan, derived, effectivePlan, projection, warning, checks, latest }
 }

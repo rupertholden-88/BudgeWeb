@@ -6,6 +6,10 @@ export type IncomePlan = Partial<Record<IncomeField, string>> & {
   checkedThrough?: string
   /** Whether taxable pay to date came from a payslip sync/import or a typed multi-job total. */
   ytdSource?: 'payslip' | 'typed'
+  /** Payslip month a deliberate regular-pay edit was made against. */
+  regularPayEditedAgainst?: string
+  /** Payslip month a deliberate remaining-paydays edit was made against. */
+  remainingPaysEditedAgainst?: string
 }
 export type Parent = 'NIAMH' | 'RUPERT'
 export type IncomePlans = Partial<Record<Parent, Record<number, IncomePlan>>>
