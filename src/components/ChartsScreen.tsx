@@ -382,7 +382,7 @@ function FinancialHealthCard({ data, totals, user, recordFinancialHealthRun }: {
 }
 
 /** A summary of the household's insurance, with what needs a look; the detail lives on Insurance. */
-export default function ChartsScreen({ focusSalary, onSettings, budget, showSchedule, setShowSchedule, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { focusSalary?: 'NIAMH' | 'RUPERT'; onSettings: () => void; budget: BudgetHook; showSchedule: boolean; setShowSchedule: (open: boolean) => void; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
+export default function ChartsScreen({ onSettings, budget, showSchedule, setShowSchedule, onOpenProperty, onOpenWealth, onOpenBudget, onOpenRenewals }: { onSettings: () => void; budget: BudgetHook; showSchedule: boolean; setShowSchedule: (open: boolean) => void; onOpenProperty?: (propertyId: string) => void; onOpenWealth?: () => void; onOpenBudget?: () => void; onOpenRenewals?: () => void }) {
   // Judge a typical month; the trend line shows this month as it actually is, one-offs included.
   const { data, regularTotals: totals, totals: monthTotals, user, recordFinancialHealthRun } = budget
   const today = new Date().toISOString().slice(0, 7)
@@ -533,7 +533,7 @@ export default function ChartsScreen({ focusSalary, onSettings, budget, showSche
       <h1 className="m-0">Insights</h1>
       <div aria-hidden="true" className="chapter-art sunrise" />
     </div>
-    <AnalysisIncomeTracker budget={budget} focus={focusSalary} onSettings={onSettings} />
+    <AnalysisIncomeTracker budget={budget} onSettings={onSettings} />
     {dates.length > 0 && <button className="flex items-center gap-2 min-h-[48px] w-full text-label font-semibold mb-3" onClick={() => setShowSchedule(true)}>
       <CalendarClock size={18} /> Full 60-day schedule <ChevronRight className="ml-auto" size={16} />
     </button>}

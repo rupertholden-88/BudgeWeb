@@ -2,21 +2,20 @@
 
 import { useState } from 'react'
 import type { useBudget } from '@/hooks/useBudget'
-import type { Parent } from '@/lib/childcareIncome'
 import { people, personName, salaries, trackingEnabled } from '@/lib/salaryTracking'
 import PayslipReview from './PayslipReview'
 import TaxYearIncomeTracker from './TaxYearIncomeTracker'
 import SalaryIndicator from './SalaryIndicator'
 
-type Props = { budget: ReturnType<typeof useBudget>; focus?: Parent; onSettings: () => void }
+type Props = { budget: ReturnType<typeof useBudget>; onSettings: () => void }
 
-export default function AnalysisIncomeTracker({ budget, focus, onSettings }: Props) {
+export default function AnalysisIncomeTracker({ budget, onSettings }: Props) {
   const { data } = budget
   const enabled = people.filter(owner => trackingEnabled(data, owner))
   const [year, setYear] = useState<number>()
-  const [person, setPerson] = useState(focus)
+  const [person, setPerson] = useState<(typeof people)[number]>()
   const [selection, setSelection] = useState('')
-  const [expanded, setExpanded] = useState(!!focus)
+  const [expanded, setExpanded] = useState(false)
   const owner = person && enabled.includes(person) ? person : enabled[0]
   if (!owner) return null
   const sources = salaries(data, owner)

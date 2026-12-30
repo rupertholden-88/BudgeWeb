@@ -1,8 +1,5 @@
 'use client'
 
-import SalaryIndicator from './SalaryIndicator'
-import { people, trackingEnabled } from '@/lib/salaryTracking'
-import type { Parent } from '@/lib/childcareIncome'
 import { useState } from 'react'
 import { CalendarClock, ChevronRight, Compass, Landmark, PiggyBank, ShieldCheck } from 'lucide-react'
 import { commitments } from '@/lib/financialLife'
@@ -11,9 +8,9 @@ import { ItemIcon } from '@/lib/itemIcons'
 import { localDate } from '@/lib/mortgage'
 
 type Destination = 'schedule' | 'budget' | 'wealth' | 'advisor' | 'renewals' | 'insurance' | 'pensions' | 'borrowing'
-type Props = { openSalary: (owner: Parent) => void; budget: ReturnType<typeof import('@/hooks/useBudget').useBudget>; open: (target: Destination) => void }
+type Props = { budget: ReturnType<typeof import('@/hooks/useBudget').useBudget>; open: (target: Destination) => void }
 
-export default function HomeScreen({ openSalary, budget: { data, totals }, open }: Props) {
+export default function HomeScreen({ budget: { data, totals }, open }: Props) {
   const [expanded, setExpanded] = useState(false)
   const now = new Date()
   const dates = commitments(data, now, 'next')
@@ -44,10 +41,6 @@ export default function HomeScreen({ openSalary, budget: { data, totals }, open 
           <div className="coast-art" aria-hidden="true" />
         </section>
         <section className="px-5 lg:px-0">
-          {people.filter(owner => trackingEnabled(data, owner)).map(owner =>
-            <div key={owner} className="border-b border-line mb-3">
-              <SalaryIndicator data={data} owner={owner} onOpen={() => openSalary(owner)} />
-            </div>)}
           <div className="flex items-center justify-between gap-2">
             <h2 className="life-title">Coming up</h2>
             {dates.length > 3 && <button className="min-h-[44px] text-label font-semibold" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : 'See all'}</button>}
